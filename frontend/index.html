@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroDrive</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #080d17;
+    color: #e2e8f0;
+    font-family: Arial, sans-serif;
+    padding: 24px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+h1 { color: #67e8f9; }
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+    gap: 20px;
+}
+
+.panel {
+    background: #111827;
+    border: 1px solid #263348;
+    border-radius: 12px;
+    padding: 18px;
+}
+
+canvas {
+    background: #0b1220;
+    width: 100%;
+    border-radius: 8px;
+}
+
+button {
+    border: 0;
+    padding: 12px 18px;
+    background: #0891b2;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 4px;
+}
+
+button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.stop { background: #dc2626; }
+
+.metric {
+    padding: 15px 0;
+    border-bottom: 1px solid #263348;
+}
+
+.value {
+    color: #67e8f9;
+    font-size: 22px;
+    margin-top: 6px;
+}
+
+@media(max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>NeuroDrive</h1>
+    <span id="status">Connecting...</span>
+</header>
+
+<div class="layout">
+
+    <section class="panel">
+
+        <h2>Navigation Simulator</h2>
+
+        <canvas id="world" width="600" height="600"></canvas>
+
+        <button id="start">Start</button>
+        <button id="pause">Pause</button>
+        <button id="reset">Reset</button>
+        <button id="stop" class="stop">Emergency Stop</button>
+
+    </section>
+
+    <section class="panel">
+
+        <h2>Neural Telemetry</h2>
+
+        <div id="metrics"></div>
+
+        <p id="error" style="color:#f87171"></p>
+
+    </section>
+</div>
+
+<script>
+const canvas = document.getElementById("world");
+const ctx = canvas.getContext("2d");
+
+let playing = false;
+let pending = null;
+let state = null;
+
+const scale = 110;
+const origin = 70;
+
+const px = x => origin + x * scale;
+const py = y => origin + y * scale;
+
+function circle(x, y, radius, color) {
+    ctx.beginPath();
+    ctx.arc(px(x), py(y), radius * scale, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+}
+
+async function request(path, method = "GET") {
+
+    const response = await fetch(path, {method});
+
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+
+    return response.json();
+}
+
+function draw(s) {
+
+    state = s;
+
+    ctx.clearRect(0, 0, 600, 600);
+
+    ctx.strokeStyle = "#1c2b40";
+
+    for (let i = 0; i <= 600; i += 55) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 600);
+        ctx.moveTo(0, i);
+        ctx.lineTo(600, i);
+        ctx.stroke();
+    }
+
+    for (const [x, y, r] of s.obstacles) {
+        circle(x, y, r, "#ef444480");
+    }
+
+    circle(s.goal[0], s.goal[1], 0.12, "#22c55e");
+
+    ctx.beginPath();
+
+    s.trajectory.forEach(([x,y], i) => {
+
+        if (i === 0) ctx.moveTo(px(x), py(y));
+        else ctx.lineTo(px(x), py(y));
+    });
+
+    ctx.strokeStyle = "#22d3ee";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // LiDAR rays
+    s.sensors.forEach((distance, i) => {
+
+        const angle = (
+            s.heading + s.sensor_angles[i]
+        ) * Math.PI / 180;
+
+        ctx.beginPath();
+
+        ctx.moveTo(px(s.x), py(s.y));
+
+        ctx.lineTo(
+            px(s.x + distance * Math.cos(angle)),
+            py(s.y + distance * Math.sin(angle))
+        );
+
+        ctx.strokeStyle =
+            distance < 1.3 ? "#ef444499" : "#22d3ee55";
+
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    });
+
+    // Vehicle
+    ctx.save();
+
+    ctx.translate(px(s.x), py(s.y));
+    ctx.rotate(s.heading * Math.PI / 180);
+
+    ctx.fillStyle = "#8b5cf6";
+    ctx.fillRect(-16, -10, 32, 20);
+
+    ctx.fillStyle = "#c4b5fd";
+    ctx.fillRect(4, -7, 8, 14);
+
+    ctx.restore();
+
+    document.getElementById("status").textContent =
+        s.status.toUpperCase();
+
+    const n = s.neural;
+
+    const metrics = {
+        "Goal distance": s.distance.toFixed(3),
+        "Control steps": s.steps,
+        "Heading": s.heading.toFixed(1) + "°",
+        "Left firing rate": n ? n.left_hz.toFixed(2) + " Hz" : "—",
+        "Right firing rate": n ? n.right_hz.toFixed(2) + " Hz" : "—",
+        "Stimulation": n ? n.stimulation_hz.toFixed(1) + " Hz" : "—",
+        "Active neurons": n ? n.active_neurons : "—",
+        "Steering": n ? n.steering.toFixed(3) : "—",
+        "Latency": n ? n.latency_ms.toFixed(1) + " ms" : "—"
+    };
+
+    const container = document.getElementById("metrics");
+    container.replaceChildren();
+
+    for(const [label, value] of Object.entries(metrics)) {
+
+        const row = document.createElement("div");
+        row.className = "metric";
+        row.textContent = label;
+
+        const number = document.createElement("div");
+        number.className = "value";
+        number.textContent = value;
+
+        row.appendChild(number);
+        container.appendChild(row);
+    }
+}
+
+function showError(error) {
+    playing = false;
+    document.getElementById("error").textContent = error.message;
+}
+
+async function loop() {
+
+    if (!playing || pending) return;
+
+    pending = request("/simulation/step", "POST");
+
+    try {
+        draw(await pending);
+
+        if (state.status !== "running") {
+            playing = false;
+        }
+    } catch (error) {
+        showError(error);
+    } finally {
+        pending = null;
+    }
+
+    if (playing) setTimeout(loop, 30);
+}
+
+document.getElementById("start").onclick = () => {
+    playing = true;
+    loop();
+};
+
+document.getElementById("pause").onclick = () => {
+    playing = false;
+};
+
+async function command(path) {
+
+    playing = false;
+
+    try {
+        if (pending) await pending;
+
+        draw(await request(path, "POST"));
+
+    } catch (error) {
+        showError(error);
+    }
+}
+
+document.getElementById("reset").onclick = () =>
+    command("/simulation/reset");
+
+document.getElementById("stop").onclick = () =>
+    command("/simulation/stop");
+
+request("/simulation/state")
+    .then(draw)
+    .catch(showError);
+</script>
+
+</body>
+</html>
