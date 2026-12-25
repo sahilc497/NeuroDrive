@@ -12,6 +12,12 @@ from backend.brain.adapter import BrainAdapter
 from backend.simulation.scenarios import SCENARIOS, MOVING_SCENARIOS, random_obstacles
 from backend.simulation.world import Simulation
 from backend.simulation.bicycle_world import BicycleNavigation
+from backend.simulation.road_dashboard import RoadDashboardSimulation, ROAD_SCENARIOS
+from backend.simulation.intersection_dashboard import (
+    IntersectionDashboardSimulation, INTERSECTION_SCENARIOS,
+)
+
+ALL_ROAD_SCENARIOS = ROAD_SCENARIOS | INTERSECTION_SCENARIOS
 
 ROOT = Path(__file__).resolve().parent.parent
 lock = Lock()
@@ -29,7 +35,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NeuroDrive", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="NeuroDrive", version="0.4.0", lifespan=lifespan)
 
 
 class SteeringRequest(BaseModel):
@@ -37,9 +43,21 @@ class SteeringRequest(BaseModel):
 
 
 class ScenarioRequest(BaseModel):
-    scenario: Literal["single", "multiple", "corridor", "random", "dynamic"]
+    scenario: Literal[
+        "single", "multiple", "corridor", "random", "dynamic",
+        "road_straight", "road_curve", "road_s_curve",
+        "road_straight_heading_error", "road_left_arc_r3",
+        "road_tight_right_arc", "road_reverse_s_curve",
+        "road_long_s_faster", "road_angled_narrow_straight",
+        "road_signal_red_wait", "road_signal_green_pass", "road_signal_late_green",
+        "road_traffic_clear_before_arrival", "road_traffic_cross_during_green",
+        "road_traffic_two_crossings", "road_traffic_red_with_cross_traffic",
+    ]
     seed: int = Field(default=42, ge=0, le=2147483647)
-    motion_model: Literal["legacy", "bicycle"] = "legacy" 
+    motion_model: Literal["legacy", "bicycle", "road"] = "legacy"
+    controller: Literal["flybrain", "proportional"] = "flybrain"
+    lane_width: float = Field(default=1.2, ge=0.85, le=1.8)
+    initial_offset: float = Field(default=0.0, ge=-0.35, le=0.35)
 
 
 def current_state():
@@ -109,6 +127,31 @@ def simulation_stop():
 
 @app.post("/simulation/scenario")
 def change_scenario(request: ScenarioRequest):
+    if request.motion_model == "road":
+        if request.scenario not in ALL_ROAD_SCENARIOS:
+            raise HTTPException(422, "Choose a road environment for road mode.")
+        with lock:
+            try:
+                if request.scenario in INTERSECTION_SCENARIOS:
+                    candidate = IntersectionDashboardSimulation(
+                        app.state.brain, request.scenario, request.controller,
+                    )
+                else:
+                    candidate = RoadDashboardSimulation(
+                        app.state.brain, request.scenario, request.controller,
+                        request.lane_width, request.initial_offset,
+                    )
+            except ValueError as error:
+                raise HTTPException(422, str(error)) from error
+            app.state.sim = candidate
+            app.state.motion_model = "road"
+            app.state.scenario = request.scenario
+            app.state.seed = request.seed
+            return current_state()
+
+    if request.scenario in ALL_ROAD_SCENARIOS:
+        raise HTTPException(422, "Choose road mode for road environments.")
+
     # Generate and validate before altering the current simulation.
     try:
         obstacles = (
