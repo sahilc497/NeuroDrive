@@ -3,7 +3,7 @@
 ### Biological Intelligence for Autonomous Vehicle Navigation
 
 ![Status](https://img.shields.io/badge/Status-Experimental-orange)
-![Version](https://img.shields.io/badge/Version-0.3.0--alpha-blue)
+![Version](https://img.shields.io/badge/Version-0.4.0--alpha-blue)
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688)
 ![Compute](https://img.shields.io/badge/Compute-CPU-green)
@@ -19,9 +19,14 @@ engineered controllers or artificial neural networks, NeuroDrive integrates
 a reconstructed fruit fly (Drosophila melanogaster) connectome as part
 of its steering controller.
 
-Version 0.3 introduces hybrid neural navigation, combining biological
-neural steering with conventional A* route planning, dynamic obstacle
-avoidance, prediction experiments, and independent simulated movement checks.
+Version 0.4 extends the hybrid neural navigation framework with a
+kinematic bicycle vehicle model, acceleration and braking, bounded wheel
+steering, rectangular vehicle geometry, and navigation around static and
+moving obstacles. The original simplified motion model is retained as a
+separate simulation mode.
+
+The latest vehicle-physics benchmarks reached the destination and stopped
+in all four tested static scenarios and all eleven tested dynamic scenarios.
 
 The project combines computational neuroscience, spiking neural
 networks, robotics, and autonomous navigation. It remains a
@@ -45,14 +50,17 @@ and the MaleCNS v1.0 connectome.
 
 ```mermaid
 flowchart TD
-    A[Virtual Vehicle Sensors and Environment] --> B[Perception and Direction Selection]
+    A[Simulated Environment and Virtual Sensors] --> B[Conventional Direction Selection]
     B --> P[Route Selection and A-Star Planning]
-    P --> C[Sensory Spike Encoder]
+    P --> T[Waypoint Tracking and Heading Error]
+    T --> C[Sensory Spike Encoder]
     C --> D[FlyBrain Connectome]
     D --> E[Neural Activity Readout]
     E --> F[Motor Decoder]
-    F --> G[Independent Simulated Movement Checks]
-    G --> H[Vehicle Simulation]
+    F --> G[Vehicle Control and Simulated Movement Checks]
+    T --> S[Conventional Speed and Braking Controller]
+    S --> G
+    G --> H[Legacy or Kinematic Bicycle Simulation]
     H --> A
     H --> I[Interactive Dashboard]
     D --> I
@@ -71,29 +79,87 @@ flowchart TD
 - Dynamic obstacles with configurable simulated trajectories.
 - Configurable prediction horizon and obstacle yielding.
 - A* route planning around known moving-obstacle regions.
-- Swept-motion collision checking.
-- Interactive 2D vehicle simulator with environment selection.
-- Live neural telemetry, vehicle speed, simulated time, and trajectory visualization.
+- Kinematic bicycle motion with a configurable wheelbase, steering limits,
+  acceleration, braking, and speed limits.
+- Independent rectangular vehicle footprint and conservative swept-motion
+  clearance checking against static and moving circular obstacles.
+- Adaptive route-planning margins in dynamic bicycle mode.
+- Guard braking and rejection of unsafe simulated movements.
+- Destination arrival with zero final speed in bicycle mode.
+- Interactive 2D vehicle simulator with environment and motion-model selection.
+- Visualized planned route, actual trajectory, rectangular vehicle footprint,
+  wheel angle, speed, guard braking steps, and live neural telemetry.
+- Automated vehicle and geometry unit tests.
 - REST API using FastAPI.
 - Automated navigation benchmarks and CSV result reports.
 
 ## How It Works
 
-1. Virtual sensors measure the vehicle's surrounding environment.
-2. Conventional navigation software selects a desired direction. In hybrid
-   dynamic mode, A* plans a route around the known movement regions of obstacles.
+1. The simulator provides the environment geometry and virtual LiDAR readings.
+2. Conventional navigation software selects a desired direction. In bicycle
+   mode, A* plans waypoints around known obstacle regions; the controller
+   tracks these waypoints. Virtual LiDAR is visualized but is not the
+   primary input to the bicycle-mode route planner.
 3. The sensory encoder converts the heading error into neural stimulation.
 4. FlyBrain propagates activity through biological synaptic connections.
 5. Downstream neural firing rates are decoded into steering commands.
-6. Independent software validates the proposed simulated movement, including
-   relative motion between the vehicle and moving obstacles.
-7. The virtual vehicle advances and returns updated sensor measurements
+6. The conventional longitudinal controller selects acceleration or braking.
+   In bicycle mode, the neural steering output sets the bounded wheel angle,
+   and the kinematic model predicts the next movement.
+7. Independent software checks the swept rectangular vehicle body against
+   static and moving obstacles. The controller can attempt braking if the
+   proposed movement fails the guard; unsafe motion is not committed.
+8. The virtual vehicle advances and returns updated state and telemetry
    to the dashboard.
 
 The steering response is derived from simulated neural activity.
 Route planning, speed selection, obstacle prediction, and movement checks
 remain conventional software components. NeuroDrive is a hybrid controller,
 not an end-to-end biological driving system.
+
+## Vehicle Physics
+
+Version 0.4 adds an independent kinematic bicycle model that replaces
+instantaneous heading changes with steering-dependent curved motion.
+
+| Default Parameter | Value |
+|---|---:|
+| Wheelbase | 0.30 units |
+| Maximum forward speed | 0.65 units/s |
+| Maximum absolute wheel steering angle | 35° |
+| Maximum acceleration | 0.45 units/s² |
+| Maximum braking deceleration | 0.80 units/s² |
+| Vehicle body length | 0.42 units |
+| Vehicle body width | 0.22 units |
+| Control interval | 0.30 s |
+
+The rear-axle reference point follows the kinematic bicycle equations:
+
+```math
+\dot{x}=v\cos(\theta),\qquad
+\dot{y}=v\sin(\theta)
+```
+
+```math
+\dot{\theta}=\frac{v}{L}\tan(\delta)
+```
+
+Here, v is forward speed, L is wheelbase, theta is vehicle heading, and
+delta is front-wheel steering angle. Vehicle motion is integrated with
+bounded acceleration and braking; the vehicle cannot rotate in place
+or reverse under the current model.
+
+The rectangular footprint is defined relative to the rear axle. Movement
+checks account for translation, rotation, and moving obstacle positions
+within the simulated integration substeps. The reported clearance is a
+conservative lower bound for accepted simulated motion, not a measurement
+from a real vehicle.
+
+Dynamic route planning starts with an additional margin of 0.35 units
+and can fall back to 0.30, 0.25, or 0.20 units if no route is found.
+These planning margins do not relax the rectangular-body movement guard.
+This approach plans around the complete known travel regions of moving
+obstacles rather than relying solely on online collision prediction.
 
 ## Experimental Results
 
@@ -223,6 +289,117 @@ failures informed the hybrid planner. These results are initial
 proof-of-concept experiments, not independent validation or
 comprehensive autonomous driving benchmarks.
 
+### Experiment 9: Vehicle Physics and Geometry Validation
+
+| Unit Test Suite | Passed | Total |
+|---|---:|---:|
+| Kinematic bicycle model | 8 | 8 |
+| Rectangular vehicle geometry | 6 | 6 |
+| Total | 14 | 14 |
+
+The vehicle tests cover straight-line acceleration, braking without
+reversing, speed limits, stationary behavior, symmetric turns, turn
+radius, consistent time steps, and invalid controls. The geometry tests
+cover front, side and corner clearance, rotated footprints, vehicle
+length, and obstacle overlap.
+
+A scripted driving experiment demonstrates acceleration, curved motion
+at a fixed wheel angle, straight driving, and braking to a stop.
+
+![Kinematic bicycle model demonstration](results/phase72_vehicle_demo.png)
+
+### Experiment 10: FlyBrain Bicycle Steering
+
+| Target Heading | Final Heading | Absolute Heading Error | Steps | Final Speed | Result |
+|---:|---:|---:|---:|---:|---|
+| 45° | 42.627° | 2.373° | 11 | 0.000 | Reached and stopped |
+| 90° | 86.761° | 3.239° | 15 | 0.000 | Reached and stopped |
+| −90° | 272.582° | 2.582° | 15 | 0.000 | Reached and stopped |
+
+The final heading of 272.582° is equivalent to −87.418°. All three
+experiments stopped at zero speed with an absolute wrapped heading error
+below 4°.
+
+![FlyBrain bicycle steering trajectories](results/phase73_neural_vehicle.png)
+
+### Experiment 11: Static Bicycle Navigation
+
+The following results use the rectangular vehicle footprint and the
+kinematic bicycle model.
+
+| Scenario | Steps | Final Distance | Final Speed | Path Length | Clearance Lower Bound | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Empty | 53 | 0.178 | 0.000 | 5.551 | N/A | Reached |
+| Single obstacle | 62 | 0.185 | 0.000 | 6.480 | 0.632 | Reached |
+| Multiple obstacles | 62 | 0.171 | 0.000 | 6.698 | 0.565 | Reached |
+| Corridor | 74 | 0.169 | 0.000 | 7.728 | 0.531 | Reached |
+
+Observed success rate: **4/4 (100%)**. All four runs stopped at the
+destination within the configured 0.25-unit goal tolerance. There were
+no recorded guard-braking steps or safety stops in these four runs.
+Clearance is not applicable to the empty environment.
+
+![Static bicycle navigation trajectories](results/phase74_bicycle_navigation.png)
+
+### Experiment 12: Dynamic Bicycle Navigation
+
+An initial test with a fixed 0.35-unit planning margin reached the goal
+in 9/11 scenarios. The multiple-moving-obstacle and two-crossing-obstacle
+cases were blocked before vehicle movement because no route was found
+under that configuration.
+
+The adaptive planning margin was then introduced, while preserving
+the independent rectangular-body movement guard.
+
+| Scenario | Steps | Final Distance | Path Length | Clearance Lower Bound | Mean Neural Latency | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Standard | 65 | 0.168 | 7.038 | 0.658 | 350.90 ms | Reached |
+| Slow | 65 | 0.168 | 7.038 | 0.555 | 308.53 ms | Reached |
+| Fast | 65 | 0.168 | 7.038 | 0.544 | 332.48 ms | Reached |
+| Shifted | 65 | 0.168 | 7.038 | 0.851 | 328.41 ms | Reached |
+| Multiple moving | 64 | 0.172 | 6.942 | 0.636 | 315.88 ms | Reached |
+| New phase | 65 | 0.168 | 7.038 | 0.742 | 319.91 ms | Reached |
+| New speed | 65 | 0.168 | 7.038 | 0.626 | 322.98 ms | Reached |
+| Diagonal | 70 | 0.172 | 6.907 | 0.500 | 335.34 ms | Reached |
+| Vertical | 63 | 0.175 | 6.843 | 0.637 | 325.77 ms | Reached |
+| Larger obstacle | 76 | 0.175 | 7.859 | 0.604 | 329.32 ms | Reached |
+| Two crossing | 66 | 0.174 | 7.196 | 0.573 | 322.89 ms | Reached |
+
+| Metric | Result |
+|---|---:|
+| Fixed-margin baseline | 9/11 (81.8%) |
+| Adaptive-margin results | 11/11 (100%) |
+| Blocked runs after adaptation | 0 |
+| Safety stops | 0 |
+| Total guard-braking steps | 0 |
+| Final speed in all eleven runs | 0.000 units/s |
+| Minimum reported accepted-motion clearance lower bound | 0.500 units |
+| Mean final distance (average of scenario values) | 0.171 units |
+| Mean neural latency (average of scenario means) | 326.58 ms |
+
+![Dynamic bicycle navigation trajectories](results/phase79_dynamic_bicycle.png)
+
+The fixed-margin and adaptive-margin results are comparisons on the same
+development scenarios, not independent test sets. The improvement
+demonstrates better route availability in these known environments.
+Identical trajectories in some speed and start-phase variants reflect
+planning around full known obstacle travel regions. Since no guard
+braking occurred, these runs do not independently establish the
+effectiveness of emergency braking under unexpected obstacles.
+
+### Phase 7 Validation Summary
+
+| Evaluation | Observed Result |
+|---|---:|
+| Vehicle and geometry unit tests | 14/14 |
+| Neural bicycle heading experiments | 3/3 |
+| Static bicycle navigation | 4/4 |
+| Dynamic bicycle navigation | 11/11 |
+
+All results refer to the specified simulation configurations and CPU
+development runs. Additional independent scenarios, repeated trials,
+and conventional steering-controller comparisons are still required.
+
 ## Technology Stack
 
 ### Backend
@@ -247,6 +424,9 @@ comprehensive autonomous driving benchmarks.
 - Biological connectome data
 - Spiking neural simulation
 - A* route planning
+- Kinematic bicycle modeling
+- Rectangular vehicle collision geometry
+- Python unittest
 - CSV-based benchmark evaluation
 
 ### Infrastructure
@@ -267,7 +447,10 @@ NeuroDrive/
 │   ├── simulation/
 │   │   ├── world.py
 │   │   ├── scenarios.py
-│   │   └── planner.py
+│   │   ├── planner.py
+│   │   ├── vehicle.py
+│   │   ├── geometry.py
+│   │   └── bicycle_world.py
 │   └── main.py
 ├── frontend/
 │   └── index.html
@@ -279,9 +462,21 @@ NeuroDrive/
 │   ├── phase6_benchmark.py
 │   ├── phase63_dynamic_benchmark.py
 │   ├── phase65_prediction.py
-│   └── phase65_holdout.py
+│   ├── phase65_holdout.py
+│   ├── phase72_vehicle_demo.py
+│   ├── phase73_neural_vehicle.py
+│   ├── phase74_bicycle_navigation.py
+│   └── phase79_dynamic_bicycle.py
+├── tests/
+│   ├── test_vehicle.py
+│   └── test_geometry.py
 ├── results/
-│   └── ...                        # Benchmark CSVs and plots
+│   ├── phase72_vehicle_demo.csv
+│   ├── phase73_neural_vehicle.csv
+│   ├── phase74_bicycle_navigation.csv
+│   ├── phase79_baseline_margin035.csv
+│   ├── phase79_dynamic_bicycle.csv
+│   └── ...                        # Benchmark plots and earlier CSVs
 ├── .gitignore
 └── README.md
 ```
@@ -325,8 +520,14 @@ cd ~
 git clone https://github.com/sahilc497/NeuroDrive.git neurodrive
 ```
 
-Use the branch containing the v0.3 implementation if it has not yet
-been merged into the default branch.
+If v0.4 is still on its development branch, switch to it after cloning:
+
+```bash
+cd ~/neurodrive
+git switch phase7-vehicle-physics
+```
+
+Once v0.4 is merged into the default branch, this step is unnecessary.
 
 ### 3. Install additional dependencies
 
@@ -358,8 +559,12 @@ http://localhost:8766/docs
 For cloud-hosted installations, use private SSH port forwarding
 to access the application from your local machine.
 
-Choose an environment, press **Load map**, and then **Start**.
-Use the seed field when selecting a random environment.
+Choose the legacy or bicycle motion model, select an environment,
+press **Load map**, and then **Start**. Use the seed field when selecting
+a random environment.
+
+In bicycle mode, the dashed line represents the planned route and the
+solid trajectory represents the actual vehicle motion.
 
 ## API Endpoints
 
@@ -372,8 +577,8 @@ Use the seed field when selecting a random environment.
 | GET | /simulation/state | Current simulation state |
 | POST | /simulation/step | Advance simulation |
 | POST | /simulation/reset | Reset current simulation |
-| POST | /simulation/stop | Stop simulation |
-| POST | /simulation/scenario | Load a preset, random or moving-obstacle environment |
+| POST | /simulation/stop | Halt simulation advancement |
+| POST | /simulation/scenario | Load an environment and select a motion model |
 
 ### Load a Random Environment
 
@@ -384,7 +589,20 @@ curl -X POST http://127.0.0.1:8766/simulation/scenario \
 ```
 
 Supported scenario names: `single`, `multiple`, `corridor`,
-`random`, and `dynamic`.
+`random`, and `dynamic`. The optional `motion_model` field selects
+`legacy` (default) or `bicycle`. See the interactive API documentation
+for the current request schema.
+
+Example: select the dynamic environment in bicycle mode:
+
+```bash
+curl -X POST http://127.0.0.1:8766/simulation/scenario \
+-H "Content-Type: application/json" \
+-d '{"scenario":"dynamic","seed":42,"motion_model":"bicycle"}'
+```
+
+The stop endpoint halts simulation advancement; it is not a physical
+emergency-braking interface.
 
 ### Neural Steering Request
 
@@ -397,7 +615,37 @@ curl -X POST http://127.0.0.1:8766/brain/steer \
 The neural steering endpoint is intended for experiments when
 the simulation is not running.
 
+## Running Tests
+
+Run the vehicle and geometry tests from the NeuroDrive repository:
+
+```bash
+cd ~/neurodrive
+
+~/flybrain/.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
+```
+
 ## Running Benchmarks
+
+### Phase 7: Vehicle Physics
+
+```bash
+cd ~/flybrain
+
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
+  ~/neurodrive/experiments/phase72_vehicle_demo.py
+
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
+  ~/neurodrive/experiments/phase73_neural_vehicle.py
+
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
+  ~/neurodrive/experiments/phase74_bicycle_navigation.py
+
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
+  ~/neurodrive/experiments/phase79_dynamic_bicycle.py
+```
+
+### Phase 6: Legacy Hybrid Navigation
 
 ```bash
 cd ~/flybrain
@@ -430,10 +678,18 @@ reproducing that experiment.
 - [x] Phase 6.4: Dynamic navigation benchmarking
 - [x] Phase 6.5: Prediction horizon experiments
 - [x] Phase 6.6: Hybrid route planning prototype
-- [ ] Phase 7: Improved vehicle dynamics and road navigation
-  - Kinematic bicycle model, acceleration, braking, and steering constraints
-  - More realistic vehicle geometry and independent scenario validation
-  - Camera-based perception and lane navigation
+- [x] Phase 7: Improved vehicle physics (v0.4 milestone)
+  - [x] Kinematic bicycle model, acceleration, braking, and steering constraints
+  - [x] FlyBrain-driven bicycle heading control
+  - [x] Static navigation and dashboard integration
+  - [x] Rectangular footprint and swept-motion clearance checking
+  - [x] Dynamic bicycle navigation with adaptive route-planning margins
+  - [x] Static and dynamic development benchmark suite
+- [ ] Next milestone: Road and lane navigation
+  - [ ] Road geometry, lane boundaries, and centerline tracking
+  - [ ] Curved roads, intersections, and simulated traffic
+  - [ ] Independent scenario validation and conventional-controller baselines
+  - [ ] Camera-based perception
 - [ ] Phase 8: Reinforcement learning and neural optimization
 - [ ] Phase 9: Controlled low-speed physical robotic vehicle research, subject to validation
 
@@ -452,9 +708,18 @@ reproducing that experiment.
 ## Current Limitations
 
 - Direction and route selection use conventional algorithms.
-- Forward speed is externally controlled; physical acceleration, braking,
-  and steering geometry are not yet modeled.
-- The simulator uses idealized sensors and obstacle shapes.
+- Forward speed and braking remain controlled by conventional software.
+- Vehicle motion uses a simplified kinematic bicycle model rather than
+  full vehicle dynamics (tire forces, slip, friction, and inertia).
+- The simulator uses idealized sensors, rectangular vehicle geometry, and
+  circular obstacles; true road perception and lane tracking are not
+  implemented.
+- Bicycle-mode routing uses obstacle geometry known to the simulator,
+  not an independently learned perception system.
+- The adaptive planner can still fail to find routes that might be
+  feasible with time-dependent planning.
+- Guard braking has not yet been comprehensively evaluated under
+  unexpected obstacles; simulation halt is not a real-world braking system.
 - The hybrid planner assumes known obstacle trajectories and can take
   conservative detours or reject feasible time-dependent routes.
 - Obstacle avoidance has only been tested in limited scenarios, some
