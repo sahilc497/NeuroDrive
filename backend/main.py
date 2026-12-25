@@ -1,56 +1,68 @@
+"""NeuroDrive local simulation API. Start with one Uvicorn worker."""
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from backend.brain.adapter import BrainAdapter
+from backend.simulation.scenarios import SCENARIOS, MOVING_SCENARIOS, random_obstacles
 from backend.simulation.world import Simulation
 
-lock = Lock()
-
 ROOT = Path(__file__).resolve().parent.parent
+lock = Lock()
 
 
 @asynccontextmanager
-async def lifespan(app):
+async def lifespan(app: FastAPI):
     app.state.brain = BrainAdapter()
     app.state.sim = Simulation(app.state.brain)
+    app.state.scenario = "single"
+    app.state.seed = 42
+    app.state.sim.obstacles = list(SCENARIOS["single"])
+    app.state.sim.reset()
     yield
 
 
-app = FastAPI(
-    title="NeuroDrive API",
-    version="0.2.0",
-    lifespan=lifespan
-)
+app = FastAPI(title="NeuroDrive", version="0.3.0", lifespan=lifespan)
 
 
 class SteeringRequest(BaseModel):
     error: float = Field(ge=-180, le=180)
 
 
+class ScenarioRequest(BaseModel):
+    scenario: Literal["single", "multiple", "corridor", "random", "dynamic"]
+    seed: int = Field(default=42, ge=0, le=2147483647)
+
+
+def current_state():
+    """Call while holding lock; keep the world model unchanged."""
+    return {
+        **app.state.sim.state(),
+        "scenario": app.state.scenario,
+        "seed": app.state.seed,
+    }
+
+
 @app.get("/")
-def dashboard():
+def index():
     return FileResponse(ROOT / "frontend" / "index.html")
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "online",
-        "engine": "FlyBrain"
-    }
+    return {"status": "online", "engine": "FlyBrain"}
 
 
 @app.post("/brain/steer")
 def steer(request: SteeringRequest):
     with lock:
         if app.state.sim.status == "running":
-            raise HTTPException(409, "Simulation running")
-
+            raise HTTPException(409, "Reset or stop the simulation first.")
         return app.state.brain.steer(request.error)
 
 
@@ -58,35 +70,57 @@ def steer(request: SteeringRequest):
 def reset_brain():
     with lock:
         if app.state.sim.status == "running":
-            raise HTTPException(409, "Simulation running")
-
+            raise HTTPException(409, "Reset or stop the simulation first.")
         app.state.brain.reset()
-
-    return {"status": "reset"}
+        return {"status": "reset"}
 
 
 @app.get("/simulation/state")
-def get_state():
+def simulation_state():
     with lock:
-        return app.state.sim.state()
+        return current_state()
 
 
 @app.post("/simulation/step")
-def step():
+def simulation_step():
     with lock:
-        return app.state.sim.step()
+        app.state.sim.step()
+        return current_state()
 
 
 @app.post("/simulation/reset")
-def reset():
+def simulation_reset():
     with lock:
-        return app.state.sim.reset()
+        app.state.sim.reset()
+        return current_state()
 
 
 @app.post("/simulation/stop")
-def stop():
+def simulation_stop():
     with lock:
         if app.state.sim.status in ("ready", "running"):
             app.state.sim.status = "stopped"
+        return current_state()
 
-        return app.state.sim.state()
+
+@app.post("/simulation/scenario")
+def change_scenario(request: ScenarioRequest):
+    # Generate and validate before altering the current simulation.
+    try:
+        obstacles = (
+            random_obstacles(count=3, seed=request.seed)
+            if request.scenario == "random"
+            else SCENARIOS[request.scenario]
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    with lock:
+        app.state.sim.obstacles = list(obstacles)
+        app.state.sim.moving_obstacles = list(
+            MOVING_SCENARIOS.get(request.scenario, [])
+        )
+        app.state.sim.reset()
+        app.state.scenario = request.scenario
+        app.state.seed = request.seed
+        return current_state()
