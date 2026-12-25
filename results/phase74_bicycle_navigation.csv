@@ -1,0 +1,5 @@
+scenario,status,steps,final_distance,final_speed,sampled_path_length,clearance_lower_bound,guard_brake_steps,mean_latency_ms,wall_time_seconds
+empty,reached,53,0.178,0.0,5.551,,0,315.86,16.762
+single,reached,62,0.185,0.0,6.48,0.632,0,335.95,20.858
+multiple,reached,62,0.171,0.0,6.698,0.565,0,313.92,19.497
+corridor,reached,74,0.169,0.0,7.728,0.531,0,339.87,25.187

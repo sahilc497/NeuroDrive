@@ -1,0 +1,6 @@
+scenario,status,obstacles,steps,final_distance,path_length,wall_time_seconds
+single,reached,1,32,0.179,5.987,10.311
+multiple,reached,3,34,0.226,6.273,10.572
+corridor,reached,3,36,0.184,6.587,12.273
+random_42,reached,3,48,0.2,7.981,16.02
+random_43,reached,3,32,0.216,6.065,9.983

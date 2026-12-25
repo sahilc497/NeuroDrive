@@ -1,313 +1,355 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuroDrive</title>
-
 <style>
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    background: #080d17;
-    color: #e2e8f0;
-    font-family: Arial, sans-serif;
-    padding: 24px;
-}
-
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-h1 { color: #67e8f9; }
-
-.layout {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
-    gap: 20px;
-}
-
-.panel {
-    background: #111827;
-    border: 1px solid #263348;
-    border-radius: 12px;
-    padding: 18px;
-}
-
-canvas {
-    background: #0b1220;
-    width: 100%;
-    border-radius: 8px;
-}
-
-button {
-    border: 0;
-    padding: 12px 18px;
-    background: #0891b2;
-    color: white;
-    border-radius: 6px;
-    cursor: pointer;
-    margin: 4px;
-}
-
-button:disabled {
-    opacity: .45;
-    cursor: not-allowed;
-}
-
-.stop { background: #dc2626; }
-
-.metric {
-    padding: 15px 0;
-    border-bottom: 1px solid #263348;
-}
-
-.value {
-    color: #67e8f9;
-    font-size: 22px;
-    margin-top: 6px;
-}
-
-@media(max-width: 800px) {
-    .layout { grid-template-columns: 1fr; }
-}
+:root {color-scheme:dark; --bg:#0b101b; --panel:#121b2a; --border:#283449; --text:#e6edf7; --muted:#93a4bb; --cyan:#69dfef; --accent:#087e99}
+* {box-sizing:border-box}
+body {margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,sans-serif}
+main {max-width:1400px;margin:auto;padding:24px clamp(16px,3vw,40px) 36px}
+header {display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+h1 {margin:0;color:var(--cyan);font-size:30px;letter-spacing:-1px}
+h2 {font-size:20px;margin:0 0 17px}
+.status {border:1px solid var(--border);border-radius:20px;padding:5px 13px;font-size:12px;letter-spacing:.07em;font-weight:700;color:var(--cyan)}
+.status[data-status="reached"] {color:#6ee7a1;border-color:#295b45}
+.status[data-status="stopped"],.status[data-status="blocked"],.status[data-status="timeout"] {color:#ff9d9d;border-color:#713a42}
+.layout {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(260px,1fr);gap:20px;align-items:start}
+.panel {background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;min-width:0}
+.controls {display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.field {display:flex;flex-direction:column;gap:5px}
+label,.footnote {color:var(--muted);font-size:12px}
+select,input,button {font:inherit;border-radius:7px;min-height:38px}
+select,input {background:#0b1321;color:var(--text);border:1px solid var(--border);padding:7px 10px}
+input {width:116px}
+button {border:1px solid transparent;cursor:pointer;background:var(--accent);color:white;padding:8px 14px;font-size:14px;font-weight:600}
+button:hover:not(:disabled) {filter:brightness(1.2)}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:2px solid var(--cyan);outline-offset:3px}
+button:disabled,input:disabled,select:disabled {opacity:.45;cursor:not-allowed}
+.secondary {background:#202d41;border-color:#34445b}
+.danger {background:#ad2939}
+.canvas-wrap {margin:18px auto 12px;max-width:660px;width:100%;aspect-ratio:1;border:1px solid #233145;border-radius:9px;overflow:hidden;background:#0a1421}
+canvas {width:100%;height:100%;display:block}
+.legend {display:flex;justify-content:center;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:0 0 18px}
+.legend span {display:flex;align-items:center;gap:6px}
+.dot {width:9px;height:9px;border-radius:50%;display:inline-block}
+.actions {display:flex;gap:9px;flex-wrap:wrap}
+.metrics {margin:0}
+.metric {display:flex;justify-content:space-between;align-items:center;gap:15px;border-bottom:1px solid var(--border);padding:13px 0}
+.metric:last-child {border-bottom:0}
+dt {color:var(--muted)} dd {margin:0;font-variant-numeric:tabular-nums;color:var(--cyan);font-size:17px;font-weight:650;text-align:right}
+#error {color:#ffb5b5;min-height:1.5em;margin:9px 0 0;overflow-wrap:anywhere;font-size:13px}
+.footnote {margin:16px 0 0}
+@media(max-width:820px) {.layout {grid-template-columns:1fr}.panel {padding:16px}}
+@media(max-width:450px) {main {padding:16px 12px}h1 {font-size:26px}.controls .field:first-child {width:100%}.field select {width:100%}}
 </style>
 </head>
-
 <body>
-
-<header>
-    <h1>NeuroDrive</h1>
-    <span id="status">Connecting...</span>
-</header>
-
+<main>
+<header><h1>NeuroDrive</h1><div id="status" class="status" role="status">CONNECTING</div></header>
 <div class="layout">
-
-    <section class="panel">
-
-        <h2>Navigation Simulator</h2>
-
-        <canvas id="world" width="600" height="600"></canvas>
-
-        <button id="start">Start</button>
-        <button id="pause">Pause</button>
-        <button id="reset">Reset</button>
-        <button id="stop" class="stop">Emergency Stop</button>
-
-    </section>
-
-    <section class="panel">
-
-        <h2>Neural Telemetry</h2>
-
-        <div id="metrics"></div>
-
-        <p id="error" style="color:#f87171"></p>
-
-    </section>
+<section class="panel">
+  <h2>Navigation simulator</h2>
+  <div class="controls">
+    <div class="field">
+      <label for="motionModel">Motion model</label>
+      <select id="motionModel">
+        <option value="legacy">Original model</option>
+        <option value="bicycle">Bicycle model</option>
+      </select>
+    </div>
+    <div class="field"><label for="scenario">Environment</label>
+      <select id="scenario">
+        <option value="single">Single obstacle</option>
+        <option value="multiple">Multiple obstacles</option>
+        <option value="corridor">Corridor</option>
+        <option value="random">Random environment</option>
+        <option value="dynamic">Moving obstacle</option>
+      </select>
+    </div>
+    <div class="field"><label for="seed">Random seed</label><input id="seed" type="number" value="42" min="0" max="2147483647" step="1"></div>
+    <button id="loadMap">Load map</button>
+  </div>
+  <div class="canvas-wrap"><canvas id="map" width="660" height="660" aria-label="Simulation map showing vehicle position, goal, obstacles and distance sensors"></canvas></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#99e6a7"></i>Start</span>
+    <span><i class="dot" style="background:#2dcf8d"></i>Goal</span>
+    <span><i class="dot" style="background:#e86e78"></i>Static obstacle</span>
+    <span><i class="dot" style="background:#ffc56b"></i>Moving obstacle</span>
+    <span><i class="dot" style="background:#54d9ed"></i>Path</span>
+    <span><i class="dot" style="background:#ad8bff"></i>Vehicle</span>
+  </div>
+  <div class="actions">
+    <button id="start">Start</button>
+    <button id="pause" class="secondary">Pause</button>
+    <button id="reset" class="secondary">Reset</button>
+    <button id="stop" class="danger">Emergency stop</button>
+  </div>
+  <p id="error" aria-live="polite"></p>
+  <p class="footnote">Experimental simulator only. The displayed vehicle is schematic. Stop freezes the simulation; it is not a physical emergency-braking system.</p>
+</section>
+<section class="panel">
+  <h2>Neural telemetry</h2>
+  <dl class="metrics">
+    <div class="metric"><dt>Loaded environment</dt><dd id="loaded">—</dd></div>
+    <div class="metric"><dt>Goal distance</dt><dd id="distance">—</dd></div>
+    <div class="metric"><dt>Simulated time</dt><dd id="simTime">—</dd></div>
+    <div class="metric"><dt>Speed (units/s)</dt><dd id="speed">—</dd></div>
+    <div class="metric"><dt>Yield steps</dt><dd id="yieldSteps">—</dd></div>
+    <div class="metric"><dt>Wheel angle</dt><dd id="wheelAngle">—</dd></div>
+    <div class="metric"><dt>Guard braking steps</dt><dd id="guardBrake">—</dd></div>
+    <div class="metric"><dt>Control steps</dt><dd id="steps">—</dd></div>
+    <div class="metric"><dt>Path length</dt><dd id="pathLength">—</dd></div>
+    <div class="metric"><dt>Heading</dt><dd id="heading">—</dd></div>
+    <div class="metric"><dt>Left firing rate</dt><dd id="leftHz">—</dd></div>
+    <div class="metric"><dt>Right firing rate</dt><dd id="rightHz">—</dd></div>
+    <div class="metric"><dt>Stimulation</dt><dd id="stimulation">—</dd></div>
+    <div class="metric"><dt>Active neurons</dt><dd id="active">—</dd></div>
+    <div class="metric"><dt>Steering</dt><dd id="steering">—</dd></div>
+    <div class="metric"><dt>Last brain latency</dt><dd id="latency">—</dd></div>
+    <div class="metric"><dt>Front sensor</dt><dd id="frontSensor">—</dd></div>
+  </dl>
+</section>
 </div>
-
+</main>
 <script>
-const canvas = document.getElementById("world");
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("map");
 const ctx = canvas.getContext("2d");
+const TAU = Math.PI * 2;
+const titles = {single:"Single",multiple:"Multiple",corridor:"Corridor",random:"Random",dynamic:"Dynamic"};
+let playing = false, pending = null, configuring = false, state = null, loopActive = false;
 
-let playing = false;
-let pending = null;
-let state = null;
-
-const scale = 110;
-const origin = 70;
-
-const px = x => origin + x * scale;
-const py = y => origin + y * scale;
-
-function circle(x, y, radius, color) {
-    ctx.beginPath();
-    ctx.arc(px(x), py(y), radius * scale, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
+async function request(path, method="GET", body=null) {
+  const options = {method, cache:"no-store"};
+  if (body !== null) {
+    options.headers = {"Content-Type":"application/json"};
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  if (!response.ok) {
+    let detail = "";
+    try { const data = await response.json(); if (typeof data.detail === "string") detail = ": " + data.detail; } catch (_) {}
+    throw new Error("HTTP " + response.status + detail);
+  }
+  return response.json();
 }
-
-async function request(path, method = "GET") {
-
-    const response = await fetch(path, {method});
-
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-
-    return response.json();
+function showError(error) {
+  $("error").textContent = error.message || String(error);
 }
+function text(id,value) { $(id).textContent = value; }
+function fmt(value,decimals,suffix="") {
+  return typeof value === "number" && Number.isFinite(value) ? value.toFixed(decimals)+suffix : "—";
+}
+function controls() {
+  const active = state && ["ready","running"].includes(state.status);
+  $("start").disabled = !active || playing || configuring || !!pending;
+  $("pause").disabled = !playing || configuring;
+  $("reset").disabled = !state || configuring;
+  $("stop").disabled = !active || configuring;
+  $("motionModel").disabled = configuring;
+  $("scenario").disabled = configuring;
 
+  $("seed").disabled = configuring || $("scenario").value !== "random";
+  $("loadMap").disabled = configuring || !state;
+  let status = state ? state.status : "connecting";
+  if (configuring) status = "updating";
+  else if (!playing && status === "running") status = "paused";
+  $("status").dataset.status = status;
+  text("status",status.toUpperCase());
+}
 function draw(s) {
-
-    state = s;
-
-    ctx.clearRect(0, 0, 600, 600);
-
-    ctx.strokeStyle = "#1c2b40";
-
-    for (let i = 0; i <= 600; i += 55) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, 600);
-        ctx.moveTo(0, i);
-        ctx.lineTo(600, i);
-        ctx.stroke();
+  state = s;
+  const w=canvas.width, h=canvas.height, pad=42;
+  const points = s.trajectory || [];
+  const obstacles = s.obstacles || [];
+  const goal = s.goal || [4,4];
+  // Include detours in the displayed bounds instead of clipping the path.
+  let lo=-0.5, hi=4.5;
+  for (const p of [...points, ...(s.planned_route||[]), ...(s.vehicle_footprint||[]), goal, [s.x,s.y]]) {
+    lo=Math.min(lo,p[0]-0.25,p[1]-0.25);
+    hi=Math.max(hi,p[0]+0.25,p[1]+0.25);
+  }
+  for (const [x,y,r] of obstacles) {
+    lo=Math.min(lo,x-r-0.1,y-r-0.1);hi=Math.max(hi,x+r+0.1,y+r+0.1);
+  }
+  lo=Math.floor(lo*2)/2; hi=Math.ceil(hi*2)/2;
+  const scale=Math.min(w-2*pad,h-2*pad)/(hi-lo);
+  const X=x=>pad+(x-lo)*scale, Y=y=>pad+(y-lo)*scale;
+  ctx.fillStyle="#0a1421";ctx.fillRect(0,0,w,h);
+  ctx.font="11px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+  const gridStep=(hi-lo)>10?1:0.5;
+  for(let t=Math.ceil(lo/gridStep)*gridStep;t<=hi+0.001;t+=gridStep) {
+    ctx.strokeStyle="#1d2c3e";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(X(t),pad);ctx.lineTo(X(t),h-pad);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(pad,Y(t));ctx.lineTo(w-pad,Y(t));ctx.stroke();
+    if(Math.abs(t-Math.round(t))<0.001) {
+      ctx.fillStyle="#72869f";ctx.fillText(String(Math.round(t)),X(t),16);
+      ctx.fillText(String(Math.round(t)),17,Y(t));
     }
-
-    for (const [x, y, r] of s.obstacles) {
-        circle(x, y, r, "#ef444480");
-    }
-
-    circle(s.goal[0], s.goal[1], 0.12, "#22c55e");
-
+  }
+  function circle(x,y,r,fill,stroke=null) {
+    ctx.beginPath();ctx.arc(X(x),Y(y),r*scale,0,TAU);
+    ctx.fillStyle=fill;ctx.fill();
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}
+  }
+  for(const [x,y,r] of (s.static_obstacles || obstacles))
+    circle(x,y,r,"#a93847b8","#d76370");
+  for(const [x,y,r] of (s.moving_obstacles || []))
+    circle(x,y,r,"#d18a32b8","#ffc56b");
+  circle(0,0,0.055,"#a9edae");
+  circle(goal[0],goal[1],0.10,"#1ebd7d","#66eeb3");
+  if((s.planned_route||[]).length>1){
+    ctx.save();
+    ctx.setLineDash([6,5]);
+    ctx.strokeStyle="#9ca3af";
+    ctx.lineWidth=1.5;
     ctx.beginPath();
 
-    s.trajectory.forEach(([x,y], i) => {
-
-        if (i === 0) ctx.moveTo(px(x), py(y));
-        else ctx.lineTo(px(x), py(y));
+    s.planned_route.forEach(([x,y],i)=>{
+      if(i===0) ctx.moveTo(X(x),Y(y));
+      else ctx.lineTo(X(x),Y(y));
     });
 
-    ctx.strokeStyle = "#22d3ee";
-    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.beginPath();
+  for(let i=0;i<points.length;i++){
+    const [x,y]=points[i]; if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));
+  }
+  ctx.strokeStyle="#54d9ed";ctx.lineWidth=2.5;ctx.lineJoin="round";ctx.stroke();
+  const heading=s.heading*Math.PI/180;
+  ctx.save();ctx.beginPath();ctx.rect(pad,pad,w-2*pad,h-2*pad);ctx.clip();
+  for(let i=0;i<(s.sensor_angles||[]).length;i++){
+    const distance=(s.sensors||[])[i];
+    if(!Number.isFinite(distance)) continue;
+    const angle=heading+s.sensor_angles[i]*Math.PI/180;
+    ctx.strokeStyle=distance<1.3?"#f6b85799":"#40b9d34d";
+    ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(s.x),Y(s.y));
+    ctx.lineTo(X(s.x+Math.cos(angle)*distance),Y(s.y+Math.sin(angle)*distance));ctx.stroke();
+  }
+  ctx.restore();
+  if ((s.vehicle_footprint || []).length === 4) {
+
+    const corners = s.vehicle_footprint;
+
+    ctx.beginPath();
+
+    corners.forEach(([x,y],i)=>{
+        if(i===0) ctx.moveTo(X(x),Y(y));
+        else ctx.lineTo(X(x),Y(y));
+    });
+
+    ctx.closePath();
+    ctx.fillStyle="#9e7bf8";
+    ctx.fill();
+    ctx.strokeStyle="#ebdfff";
+    ctx.lineWidth=1.5;
     ctx.stroke();
 
-    // LiDAR rays
-    s.sensors.forEach((distance, i) => {
+    // Highlight the front edge.
 
-        const angle = (
-            s.heading + s.sensor_angles[i]
-        ) * Math.PI / 180;
+    ctx.beginPath();
+    ctx.moveTo(X(corners[1][0]),Y(corners[1][1]));
+    ctx.lineTo(X(corners[2][0]),Y(corners[2][1]));
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=2.5;
+    ctx.stroke();
 
-        ctx.beginPath();
-
-        ctx.moveTo(px(s.x), py(s.y));
-
-        ctx.lineTo(
-            px(s.x + distance * Math.cos(angle)),
-            py(s.y + distance * Math.sin(angle))
-        );
-
-        ctx.strokeStyle =
-            distance < 1.3 ? "#ef444499" : "#22d3ee55";
-
-        ctx.lineWidth = 1;
-        ctx.stroke();
-    });
-
-    // Vehicle
-    ctx.save();
-
-    ctx.translate(px(s.x), py(s.y));
-    ctx.rotate(s.heading * Math.PI / 180);
-
-    ctx.fillStyle = "#8b5cf6";
-    ctx.fillRect(-16, -10, 32, 20);
-
-    ctx.fillStyle = "#c4b5fd";
-    ctx.fillRect(4, -7, 8, 14);
-
-    ctx.restore();
-
-    document.getElementById("status").textContent =
-        s.status.toUpperCase();
-
-    const n = s.neural;
-
-    const metrics = {
-        "Goal distance": s.distance.toFixed(3),
-        "Control steps": s.steps,
-        "Heading": s.heading.toFixed(1) + "°",
-        "Left firing rate": n ? n.left_hz.toFixed(2) + " Hz" : "—",
-        "Right firing rate": n ? n.right_hz.toFixed(2) + " Hz" : "—",
-        "Stimulation": n ? n.stimulation_hz.toFixed(1) + " Hz" : "—",
-        "Active neurons": n ? n.active_neurons : "—",
-        "Steering": n ? n.steering.toFixed(3) : "—",
-        "Latency": n ? n.latency_ms.toFixed(1) + " ms" : "—"
-    };
-
-    const container = document.getElementById("metrics");
-    container.replaceChildren();
-
-    for(const [label, value] of Object.entries(metrics)) {
-
-        const row = document.createElement("div");
-        row.className = "metric";
-        row.textContent = label;
-
-        const number = document.createElement("div");
-        number.className = "value";
-        number.textContent = value;
-
-        row.appendChild(number);
-        container.appendChild(row);
-    }
+} else {
+ctx.save();ctx.translate(X(s.x),Y(s.y));ctx.rotate(heading);
+  const length=0.29*scale,width=0.18*scale;
+  ctx.fillStyle="#9e7bf8";ctx.fillRect(-length/2,-width/2,length,width);
+  ctx.fillStyle="#dccbff";ctx.fillRect(length*0.12,-width/2,length*0.18,width);
+  ctx.strokeStyle="#ebdfff";ctx.lineWidth=1;ctx.strokeRect(-length/2,-width/2,length,width);ctx.restore();
 }
 
-function showError(error) {
-    playing = false;
-    document.getElementById("error").textContent = error.message;
+  const n=s.neural||{};
+  let path=0;
+  for(let i=1;i<points.length;i++) path+=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
+  text("loaded",(titles[s.scenario]||"Custom")+(s.scenario==="random"?" · "+s.seed:""));
+  text("distance",fmt(s.distance,3));text("steps",s.steps??"—");
+  text("simTime",fmt(s.simulation_time,1," s"));
+  text("speed",fmt(s.speed,2));
+  text("yieldSteps",s.yield_steps??"—");
+  text("wheelAngle",fmt(s.steering_deg,2,"°"));
+  text("guardBrake",s.brake_steps??"—");
+  text("pathLength",fmt(path,3));text("heading",fmt(s.heading,1,"°"));
+  text("leftHz",fmt(n.left_hz,2," Hz"));text("rightHz",fmt(n.right_hz,2," Hz"));
+  text("stimulation",fmt(n.stimulation_hz,1," Hz"));text("active",n.active_neurons??"—");
+  text("steering",fmt(n.steering,3));text("latency",fmt(n.latency_ms,1," ms"));
+  const front=(s.sensor_angles||[]).indexOf(0);
+  text("frontSensor",fmt(front>=0?s.sensors?.[front]:null,2));
+  controls();
 }
 
 async function loop() {
-
-    if (!playing || pending) return;
-
-    pending = request("/simulation/step", "POST");
-
-    try {
+  if(!playing || configuring || pending || loopActive) return;
+  loopActive=true;
+  try {
+    while(playing && !configuring) {
+      pending = request("/simulation/step","POST");
+      try {
         draw(await pending);
-
-        if (state.status !== "running") {
-            playing = false;
-        }
-    } catch (error) {
-        showError(error);
-    } finally {
-        pending = null;
+        if(state.status!=="running") playing=false;
+      } catch(error) {
+        playing=false;showError(error);
+      } finally {
+        pending=null;controls();
+      }
+      // Yield to the browser and avoid piling up requests.
+      if(playing && !configuring) await new Promise(resolve=>setTimeout(resolve,40));
     }
-
-    if (playing) setTimeout(loop, 30);
+  } finally {
+    loopActive=false;
+  }
 }
-
-document.getElementById("start").onclick = () => {
-    playing = true;
-    loop();
-};
-
-document.getElementById("pause").onclick = () => {
-    playing = false;
-};
-
-async function command(path) {
-
-    playing = false;
-
-    try {
-        if (pending) await pending;
-
-        draw(await request(path, "POST"));
-
-    } catch (error) {
-        showError(error);
+async function command(path,body=null) {
+  if(configuring)return;
+  configuring=true;playing=false;controls();
+  try {
+    if(pending) {try {await pending;} catch (_) {}}
+    draw(await request(path,"POST",body));
+    text("error","");
+    if(path==="/simulation/scenario") {
+      $("motionModel").value=state.motion_model||"legacy";
+      $("scenario").value=state.scenario;
+      $("seed").value=state.seed;
     }
+  } catch(error) {showError(error);}
+  finally {configuring=false;controls();}
 }
-
-document.getElementById("reset").onclick = () =>
-    command("/simulation/reset");
-
-document.getElementById("stop").onclick = () =>
-    command("/simulation/stop");
-
-request("/simulation/state")
-    .then(draw)
-    .catch(showError);
+$("start").onclick=()=>{
+  if(configuring||pending||playing||!state||!["ready","running"].includes(state.status))return;
+  text("error","");playing=true;controls();loop();
+};
+$("pause").onclick=()=>{playing=false;controls();};
+$("reset").onclick=()=>command("/simulation/reset");
+$("stop").onclick=()=>command("/simulation/stop");
+$("scenario").onchange=controls;
+$("motionModel").onchange=controls;
+$("loadMap").onclick=()=>{
+  const scenario=$("scenario").value;
+  const seed=scenario==="random"?Number($("seed").value):(state?.seed??42);
+  if(scenario==="random"&&(!$("seed").value.trim()||!Number.isInteger(seed)||seed<0||seed>2147483647)){
+    showError(new Error("Enter an integer seed between 0 and 2147483647."));return;
+  }
+  command("/simulation/scenario",{
+    scenario,
+    seed,
+    motion_model:$("motionModel").value
+  });
+};
+controls();
+request("/simulation/state").then(s=>{
+  $("motionModel").value=s.motion_model||"legacy";
+  $("scenario").value=s.scenario||"single";$("seed").value=s.seed??42;
+  draw(s);
+}).catch(error=>{showError(error);text("status","OFFLINE");});
 </script>
-
 </body>
 </html>

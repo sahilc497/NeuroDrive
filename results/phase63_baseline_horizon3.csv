@@ -1,0 +1,6 @@
+scenario,status,steps,yield_steps,final_distance,path_length,min_clearance,mean_latency_ms,wall_time_seconds
+standard,reached,49,14,0.193,6.246,0.11,364.3,12.775
+slow,reached,31,0,0.2,5.836,0.3,310.66,9.651
+fast,safety_stop,16,2,3.357,2.529,0.165,339.86,4.776
+shifted,safety_stop,17,3,3.21,2.535,0.098,340.42,4.783
+multiple_moving,reached,49,14,0.193,6.246,0.11,325.35,11.41
