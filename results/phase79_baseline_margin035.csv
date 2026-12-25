@@ -1,0 +1,12 @@
+scenario,status,steps,final_distance,final_speed,path_length,clearance_lower_bound,guard_brake_steps,mean_latency_ms,wall_time_seconds
+standard,reached,65,0.168,0.0,7.038,0.658,0,319.8,20.843
+slow,reached,65,0.168,0.0,7.038,0.555,0,324.53,21.153
+fast,reached,65,0.168,0.0,7.038,0.544,0,323.39,21.071
+shifted,reached,65,0.168,0.0,7.038,0.851,0,340.17,22.156
+multiple_moving,blocked,0,5.657,0.0,0,,0,,0.016
+new_phase,reached,65,0.168,0.0,7.038,0.742,0,308.9,20.112
+new_speed,reached,65,0.168,0.0,7.038,0.626,0,327.6,21.337
+diagonal,reached,70,0.172,0.0,6.907,0.5,0,323.14,22.652
+vertical,reached,63,0.175,0.0,6.843,0.637,0,315.78,19.926
+larger_obstacle,reached,76,0.175,0.0,7.859,0.604,0,343.32,26.128
+two_crossing,blocked,0,5.657,0.0,0,,0,,0.015

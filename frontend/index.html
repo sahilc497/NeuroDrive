@@ -52,6 +52,13 @@ dt {color:var(--muted)} dd {margin:0;font-variant-numeric:tabular-nums;color:var
 <section class="panel">
   <h2>Navigation simulator</h2>
   <div class="controls">
+    <div class="field">
+      <label for="motionModel">Motion model</label>
+      <select id="motionModel">
+        <option value="legacy">Original model</option>
+        <option value="bicycle">Bicycle model</option>
+      </select>
+    </div>
     <div class="field"><label for="scenario">Environment</label>
       <select id="scenario">
         <option value="single">Single obstacle</option>
@@ -80,7 +87,7 @@ dt {color:var(--muted)} dd {margin:0;font-variant-numeric:tabular-nums;color:var
     <button id="stop" class="danger">Emergency stop</button>
   </div>
   <p id="error" aria-live="polite"></p>
-  <p class="footnote">Experimental 2D simulator only. The route selector and movement checks are separate from FlyBrain steering.</p>
+  <p class="footnote">Experimental simulator only. The displayed vehicle is schematic. Stop freezes the simulation; it is not a physical emergency-braking system.</p>
 </section>
 <section class="panel">
   <h2>Neural telemetry</h2>
@@ -90,6 +97,8 @@ dt {color:var(--muted)} dd {margin:0;font-variant-numeric:tabular-nums;color:var
     <div class="metric"><dt>Simulated time</dt><dd id="simTime">—</dd></div>
     <div class="metric"><dt>Speed (units/s)</dt><dd id="speed">—</dd></div>
     <div class="metric"><dt>Yield steps</dt><dd id="yieldSteps">—</dd></div>
+    <div class="metric"><dt>Wheel angle</dt><dd id="wheelAngle">—</dd></div>
+    <div class="metric"><dt>Guard braking steps</dt><dd id="guardBrake">—</dd></div>
     <div class="metric"><dt>Control steps</dt><dd id="steps">—</dd></div>
     <div class="metric"><dt>Path length</dt><dd id="pathLength">—</dd></div>
     <div class="metric"><dt>Heading</dt><dd id="heading">—</dd></div>
@@ -140,7 +149,9 @@ function controls() {
   $("pause").disabled = !playing || configuring;
   $("reset").disabled = !state || configuring;
   $("stop").disabled = !active || configuring;
+  $("motionModel").disabled = configuring;
   $("scenario").disabled = configuring;
+
   $("seed").disabled = configuring || $("scenario").value !== "random";
   $("loadMap").disabled = configuring || !state;
   let status = state ? state.status : "connecting";
@@ -157,7 +168,7 @@ function draw(s) {
   const goal = s.goal || [4,4];
   // Include detours in the displayed bounds instead of clipping the path.
   let lo=-0.5, hi=4.5;
-  for (const p of [...points, goal, [s.x,s.y]]) {
+  for (const p of [...points, ...(s.planned_route||[]), ...(s.vehicle_footprint||[]), goal, [s.x,s.y]]) {
     lo=Math.min(lo,p[0]-0.25,p[1]-0.25);
     hi=Math.max(hi,p[0]+0.25,p[1]+0.25);
   }
@@ -190,6 +201,22 @@ function draw(s) {
     circle(x,y,r,"#d18a32b8","#ffc56b");
   circle(0,0,0.055,"#a9edae");
   circle(goal[0],goal[1],0.10,"#1ebd7d","#66eeb3");
+  if((s.planned_route||[]).length>1){
+    ctx.save();
+    ctx.setLineDash([6,5]);
+    ctx.strokeStyle="#9ca3af";
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+
+    s.planned_route.forEach(([x,y],i)=>{
+      if(i===0) ctx.moveTo(X(x),Y(y));
+      else ctx.lineTo(X(x),Y(y));
+    });
+
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.beginPath();
   for(let i=0;i<points.length;i++){
     const [x,y]=points[i]; if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));
@@ -206,11 +233,40 @@ function draw(s) {
     ctx.lineTo(X(s.x+Math.cos(angle)*distance),Y(s.y+Math.sin(angle)*distance));ctx.stroke();
   }
   ctx.restore();
-  ctx.save();ctx.translate(X(s.x),Y(s.y));ctx.rotate(heading);
+  if ((s.vehicle_footprint || []).length === 4) {
+
+    const corners = s.vehicle_footprint;
+
+    ctx.beginPath();
+
+    corners.forEach(([x,y],i)=>{
+        if(i===0) ctx.moveTo(X(x),Y(y));
+        else ctx.lineTo(X(x),Y(y));
+    });
+
+    ctx.closePath();
+    ctx.fillStyle="#9e7bf8";
+    ctx.fill();
+    ctx.strokeStyle="#ebdfff";
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+
+    // Highlight the front edge.
+
+    ctx.beginPath();
+    ctx.moveTo(X(corners[1][0]),Y(corners[1][1]));
+    ctx.lineTo(X(corners[2][0]),Y(corners[2][1]));
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=2.5;
+    ctx.stroke();
+
+} else {
+ctx.save();ctx.translate(X(s.x),Y(s.y));ctx.rotate(heading);
   const length=0.29*scale,width=0.18*scale;
   ctx.fillStyle="#9e7bf8";ctx.fillRect(-length/2,-width/2,length,width);
   ctx.fillStyle="#dccbff";ctx.fillRect(length*0.12,-width/2,length*0.18,width);
   ctx.strokeStyle="#ebdfff";ctx.lineWidth=1;ctx.strokeRect(-length/2,-width/2,length,width);ctx.restore();
+}
 
   const n=s.neural||{};
   let path=0;
@@ -220,6 +276,8 @@ function draw(s) {
   text("simTime",fmt(s.simulation_time,1," s"));
   text("speed",fmt(s.speed,2));
   text("yieldSteps",s.yield_steps??"—");
+  text("wheelAngle",fmt(s.steering_deg,2,"°"));
+  text("guardBrake",s.brake_steps??"—");
   text("pathLength",fmt(path,3));text("heading",fmt(s.heading,1,"°"));
   text("leftHz",fmt(n.left_hz,2," Hz"));text("rightHz",fmt(n.right_hz,2," Hz"));
   text("stimulation",fmt(n.stimulation_hz,1," Hz"));text("active",n.active_neurons??"—");
@@ -258,6 +316,7 @@ async function command(path,body=null) {
     draw(await request(path,"POST",body));
     text("error","");
     if(path==="/simulation/scenario") {
+      $("motionModel").value=state.motion_model||"legacy";
       $("scenario").value=state.scenario;
       $("seed").value=state.seed;
     }
@@ -272,16 +331,22 @@ $("pause").onclick=()=>{playing=false;controls();};
 $("reset").onclick=()=>command("/simulation/reset");
 $("stop").onclick=()=>command("/simulation/stop");
 $("scenario").onchange=controls;
+$("motionModel").onchange=controls;
 $("loadMap").onclick=()=>{
   const scenario=$("scenario").value;
   const seed=scenario==="random"?Number($("seed").value):(state?.seed??42);
   if(scenario==="random"&&(!$("seed").value.trim()||!Number.isInteger(seed)||seed<0||seed>2147483647)){
     showError(new Error("Enter an integer seed between 0 and 2147483647."));return;
   }
-  command("/simulation/scenario",{scenario,seed});
+  command("/simulation/scenario",{
+    scenario,
+    seed,
+    motion_model:$("motionModel").value
+  });
 };
 controls();
 request("/simulation/state").then(s=>{
+  $("motionModel").value=s.motion_model||"legacy";
   $("scenario").value=s.scenario||"single";$("seed").value=s.seed??42;
   draw(s);
 }).catch(error=>{showError(error);text("status","OFFLINE");});

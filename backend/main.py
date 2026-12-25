@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from backend.brain.adapter import BrainAdapter
 from backend.simulation.scenarios import SCENARIOS, MOVING_SCENARIOS, random_obstacles
 from backend.simulation.world import Simulation
+from backend.simulation.bicycle_world import BicycleNavigation
 
 ROOT = Path(__file__).resolve().parent.parent
 lock = Lock()
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
     app.state.brain = BrainAdapter()
     app.state.sim = Simulation(app.state.brain)
     app.state.scenario = "single"
+    app.state.motion_model = "legacy" 
     app.state.seed = 42
     app.state.sim.obstacles = list(SCENARIOS["single"])
     app.state.sim.reset()
@@ -37,6 +39,7 @@ class SteeringRequest(BaseModel):
 class ScenarioRequest(BaseModel):
     scenario: Literal["single", "multiple", "corridor", "random", "dynamic"]
     seed: int = Field(default=42, ge=0, le=2147483647)
+    motion_model: Literal["legacy", "bicycle"] = "legacy" 
 
 
 def current_state():
@@ -44,6 +47,7 @@ def current_state():
     return {
         **app.state.sim.state(),
         "scenario": app.state.scenario,
+        "motion_model": app.state.motion_model,
         "seed": app.state.seed,
     }
 
@@ -116,11 +120,25 @@ def change_scenario(request: ScenarioRequest):
         raise HTTPException(status_code=422, detail=str(error)) from error
 
     with lock:
-        app.state.sim.obstacles = list(obstacles)
-        app.state.sim.moving_obstacles = list(
-            MOVING_SCENARIOS.get(request.scenario, [])
-        )
-        app.state.sim.reset()
+        if request.motion_model == "bicycle":
+            app.state.sim = BicycleNavigation(
+                app.state.brain,
+                obstacles,
+                moving_obstacles=MOVING_SCENARIOS.get(
+                    request.scenario, []
+                )
+            )
+        else:
+            if not isinstance(app.state.sim, Simulation):
+                app.state.sim = Simulation(app.state.brain)
+
+            app.state.sim.obstacles = list(obstacles)
+            app.state.sim.moving_obstacles = list(
+                MOVING_SCENARIOS.get(request.scenario, [])
+            )
+            app.state.sim.reset()
+
+        app.state.motion_model = request.motion_model
         app.state.scenario = request.scenario
         app.state.seed = request.seed
         return current_state()
