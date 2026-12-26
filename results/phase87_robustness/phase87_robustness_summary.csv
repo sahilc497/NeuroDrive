@@ -1,0 +1,9 @@
+group,controller,successful,total,success_rate_pct,mean_rmse_completed,mean_rmse_all_episodes,min_accepted_body_clearance_bound,guard_stops,guard_rejected_steps,guard_brake_steps,sampled_lane_departures,mean_return_all_episodes,mean_action_selection_ms,total_wall_time_seconds
+stress_clean,flybrain_original,4,4,100.0,0.06538,0.06538,0.06175,0,0,0,0,32.4007,356.307655,66.5841
+stress_clean,flybrain_residual_ppo,4,4,100.0,0.0658,0.0658,0.05934,0,0,0,0,32.3801,339.506732,63.5491
+stress_clean,ppo,4,4,100.0,0.0687,0.0687,0.0674,0,0,0,0,32.4956,0.340759,2.0508
+stress_clean,proportional,4,4,100.0,0.05598,0.05598,0.06767,0,0,0,0,32.5097,0.005413,1.9314
+stress_heading_noise,flybrain_original,4,4,100.0,0.07153,0.07153,0.06767,0,0,0,0,32.1817,358.009877,66.3612
+stress_heading_noise,flybrain_residual_ppo,4,4,100.0,0.06713,0.06713,0.06534,0,0,0,0,32.2071,365.612948,68.4577
+stress_heading_noise,ppo,4,4,100.0,0.06753,0.06753,0.06737,0,0,0,0,32.4777,0.346135,2.0102
+stress_heading_noise,proportional,4,4,100.0,0.05675,0.05675,0.06767,0,0,0,0,32.4474,0.004692,1.741

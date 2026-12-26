@@ -1,0 +1,5 @@
+controller,paired_roads,clean_successful,noisy_successful,clean_guard_stops,noisy_guard_stops,both_successful_pairs,mean_noisy_minus_clean_rmse_both_successful,mean_noisy_minus_clean_return_all_pairs
+flybrain_original,4,4,4,0,0,4,0.00615,-0.219025
+flybrain_residual_ppo,4,4,4,0,0,4,0.001325,-0.172975
+ppo,4,4,4,0,0,4,-0.001175,-0.017875
+proportional,4,4,4,0,0,4,0.000775,-0.06235

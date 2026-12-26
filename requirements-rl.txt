@@ -1,0 +1,2 @@
+# Phase 8 environment; training packages are intentionally added later.
+gymnasium>=1.0,<2.0

@@ -1,0 +1,3 @@
+# Install CPU-only PyTorch first from the official PyTorch CPU wheel index.
+# SB3 resolves a compatible Gymnasium release already used by Phase 8.1.
+stable-baselines3>=2.5,<3

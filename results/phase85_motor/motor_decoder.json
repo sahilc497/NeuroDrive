@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "features": [
+    "tanh_fast_difference",
+    "tanh_slow_difference",
+    "normalized_difference"
+  ],
+  "scale_hz": 25.0,
+  "weights": [
+    0.2983984603145639,
+    0.6017826778705182,
+    0.25262018038655265
+  ],
+  "ridge": 0.01,
+  "target": "proportional steering; not RL",
+  "inputs": "left_hz, right_hz only"
+}

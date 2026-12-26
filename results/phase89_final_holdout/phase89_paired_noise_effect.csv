@@ -1,0 +1,5 @@
+controller,reference,comparison,paired_roads,reference_successful,comparison_successful,reference_only_successful,comparison_only_successful,both_successful,comparison_lower_rmse,comparison_higher_rmse,rmse_ties,mean_comparison_minus_reference_rmse_both_successful,mean_comparison_minus_reference_return_all_pairs,reference_guard_stops,comparison_guard_stops
+proportional,final_clean,final_heading_noise,12,12,12,0,0,12,5,7,0,0.001383,-0.084383,0,0
+ppo,final_clean,final_heading_noise,12,12,12,0,0,12,4,8,0,0.000567,-0.017892,0,0
+flybrain_original,final_clean,final_heading_noise,12,12,12,0,0,12,1,11,0,0.005233,-0.308217,0,0
+flybrain_residual_ppo,final_clean,final_heading_noise,12,12,12,0,0,12,1,11,0,0.007958,-0.268475,0,0

@@ -1,0 +1,5 @@
+split,decoder,samples,steering_rmse_vs_proportional,steering_mae_vs_proportional,mean_brain_call_ms,equal_rate_samples
+train,original,153,0.217449,0.175614,440.201,14
+train,calibrated,153,0.235781,0.198814,440.201,14
+validation,original,78,0.21794,0.176715,442.5949,10
+validation,calibrated,78,0.238846,0.199029,442.5949,10

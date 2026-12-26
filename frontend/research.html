@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroDrive — RL research simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#0b101b;--panel:#121b2a;--border:#28364a;--ink:#e6edf7;--sub:#99aabd;--cyan:#69dfef;--green:#69e5ae;--orange:#ffbe71;--red:#ff9da6;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,sans-serif}main{max-width:1480px;margin:auto;padding:24px clamp(14px,3vw,42px) 38px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}h1{font-size:28px;letter-spacing:-1.1px;margin:0;color:var(--cyan)}header p{margin:3px 0 0;color:var(--sub)}h2{font-size:17px;margin:0 0 14px;font-weight:660}
+.status{border:1px solid var(--border);padding:6px 12px;border-radius:100px;color:var(--cyan);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.055em}.status[data-s="reached_and_stopped"]{color:var(--green)}.status[data-s="guard_stop"],.status[data-s="error"],.status[data-s="timeout"],.status[data-s="goal_miss"],.status[data-s="lane_departure"]{color:var(--red)}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px;min-width:0}
+.controls{display:grid;grid-template-columns:1.25fr 1.6fr .65fr .95fr auto;gap:12px;align-items:end;margin-bottom:16px}label{display:flex;flex-direction:column;gap:5px;color:var(--sub);font-size:12px}
+select,input,button{font:inherit;color:var(--ink);border:1px solid var(--border);border-radius:7px;min-height:40px;background:#0d1522;padding:8px 11px;max-width:100%;min-width:0}
+button{background:#08798f;border-color:#1395aa;font-weight:650;cursor:pointer;white-space:nowrap}button.secondary{background:#1a293d;border-color:#34465b}button.stop{background:#3d2633;border-color:#70404c;color:#ffc2c8}button:hover:not(:disabled){filter:brightness(1.16)}button:disabled,select:disabled,input:disabled{opacity:.48;cursor:not-allowed}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.noise-field{display:flex;flex-direction:row;align-items:center;gap:9px;min-height:40px;padding:5px 0;font-size:13px;color:var(--ink)}.noise-field input{min-height:auto;accent-color:var(--cyan);width:17px;height:17px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:13px 16px;min-width:0}.metric span{color:var(--sub);font-size:12px;display:block}.metric strong{font-size:23px;color:var(--ink);display:block;font-variant-numeric:tabular-nums;white-space:nowrap}.metric strong.good{color:var(--green)}
+.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:16px;align-items:start}.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.panelhead h2{margin:0}.sub{color:var(--sub);font-size:12px}.roadcanvas{display:block;width:100%;height:clamp(330px,48vw,510px);border:1px solid #26394d;border-radius:8px;background:#0a1421}.legend{display:flex;gap:15px;flex-wrap:wrap;color:var(--sub);font-size:12px;margin:12px 0 16px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.buttons{display:flex;gap:9px;flex-wrap:wrap}.progress{height:5px;background:#263449;border-radius:9px;overflow:hidden;margin:0 0 13px}.progress span{display:block;height:100%;width:0;background:var(--cyan);transition:width .1s}
+.details{display:flex;flex-direction:column;gap:16px}.rows{margin:0}.rows div{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--border);padding:9px 0;gap:12px}.rows div:first-child{border-top:0;padding-top:0}.rows div:last-child{padding-bottom:0}.rows dt{color:var(--sub);font-size:13px}.rows dd{margin:0;text-align:right;color:var(--cyan);font-weight:650;font-variant-numeric:tabular-nums}
+.rate-row{display:grid;grid-template-columns:72px 1fr 80px;gap:9px;align-items:center;margin:9px 0}.rate-row span:last-child{text-align:right;font-variant-numeric:tabular-nums}.rate-bar{height:9px;background:#253247;border-radius:7px;overflow:hidden}.rate-bar i{display:block;height:100%;width:0;background:#47b9d4;transition:width .16s}.rate-row:nth-child(3) .rate-bar i{background:#a78bfa}
+.chart{width:100%;height:150px;display:block;background:#0c1522;border-radius:7px}.error{color:var(--red);margin:8px 0 0;overflow-wrap:anywhere}.foot{margin:16px 0 0;color:var(--sub);font-size:12px}.warning{color:var(--orange)}[hidden]{display:none!important}
+@media(max-width:950px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.layout{grid-template-columns:1fr}.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.details section:last-child{grid-column:1/-1}}
+@media(max-width:560px){main{padding:14px 12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.controls,.details{grid-template-columns:1fr}.details section:last-child{grid-column:auto}.panel{padding:13px}.roadcanvas{height:330px}h1{font-size:24px}.metric strong{font-size:20px}}
+</style>
+</head>
+<body><main>
+<header><div><h1>NeuroDrive</h1><p>Biological &amp; reinforcement learning simulator</p></div><span id="status" class="status">Connecting</span></header>
+<section class="panel controls" aria-label="Simulation settings">
+<label>Steering controller<select id="controller"><option value="proportional">Proportional</option><option value="ppo">Standalone PPO</option><option value="flybrain_original">Original FlyBrain</option><option value="flybrain_residual_ppo">FlyBrain + residual PPO</option></select></label>
+<label>Road scenario<select id="scenario"><option value="random">Randomized road</option></select></label>
+<label>Seed<input id="seed" type="number" min="0" max="89999" step="1" value="60000"></label>
+<label>Heading measurement<span class="noise-field"><input type="checkbox" id="noise"> Add noise (±12°)</span></label>
+<button id="load">Load scenario</button>
+</section>
+<div class="metrics">
+<div class="metric"><span>Tracking RMSE (units)</span><strong id="rmse">—</strong></div>
+<div class="metric"><span>Goal distance (units)</span><strong id="goal">—</strong></div>
+<div class="metric"><span>Minimum clearance bound</span><strong id="clearance">—</strong></div>
+<div class="metric"><span>Mean decision latency</span><strong id="latency">—</strong></div>
+</div>
+<div class="layout">
+<section class="panel">
+<div class="panelhead"><h2>Lane navigation</h2><span class="sub" id="road-label">—</span></div>
+<div class="progress" aria-hidden="true"><span id="progress"></span></div>
+<canvas id="road" class="roadcanvas" aria-label="Road, vehicle footprint, goal, trajectory"></canvas>
+<div class="legend"><span><i style="background:#516277"></i>Lane</span><span><i style="background:#55ddec"></i>Trajectory</span><span><i style="background:#a78bfa"></i>Vehicle body</span><span><i style="background:#69e5ae"></i>Goal</span></div>
+<div class="buttons"><button id="run">Run</button><button id="pause" class="secondary">Pause</button><button id="step" class="secondary">Step</button><button id="reset" class="secondary">Reset</button><button id="stop" class="stop">Stop</button></div>
+<p id="error" class="error" role="alert" hidden></p>
+<p class="foot">Local simulation only. The displayed clearance is a conservative bound for the modeled vehicle and lane, not a real-world safety certification.</p>
+</section>
+<aside class="details">
+<section class="panel"><h2>Steering &amp; neural activity</h2><p class="sub" id="neural-label">No decision yet.</p>
+<div class="rate-row"><span>Left rate</span><div class="rate-bar"><i id="bar-left"></i></div><span id="left">—</span></div>
+<div class="rate-row"><span>Right rate</span><div class="rate-bar"><i id="bar-right"></i></div><span id="right">—</span></div>
+<dl class="rows">
+<div><dt>Measured heading error</dt><dd id="measured">—</dd></div>
+<div><dt>Original FlyBrain steering</dt><dd id="base">—</dd></div>
+<div><dt>PPO correction (applied)</dt><dd id="residual">—</dd></div>
+<div><dt>Combined / direct command</dt><dd id="command">—</dd></div>
+</dl></section>
+<section class="panel"><h2>Vehicle &amp; guard</h2><dl class="rows">
+<div><dt>Control steps</dt><dd id="steps">—</dd></div><div><dt>Simulated time</dt><dd id="time">—</dd></div><div><dt>Speed</dt><dd id="speed">—</dd></div><div><dt>Wheel angle</dt><dd id="wheel">—</dd></div><div><dt>Guard braking steps</dt><dd id="brakes">—</dd></div><div><dt>Rejected guard trials</dt><dd id="rejects">—</dd></div><div><dt>Guard stop</dt><dd id="guard">—</dd></div><div><dt>Episode return</dt><dd id="reward">—</dd></div>
+</dl></section>
+<section class="panel"><h2>Lateral tracking error</h2><canvas id="errorchart" class="chart" aria-label="Signed lateral offset by control step"></canvas><p class="sub">Signed rear-axle offset from lane center (simulation units).</p></section>
+</aside>
+</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const fmt=(v,n=3,s="")=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toFixed(n)+s;
+let state=null,running=false,busy=false,epoch=0;
+const terminal=()=>!state||state.terminal;
+function controls(){for(const id of ["controller","scenario","seed","noise","load","reset"])$(id).disabled=busy||running||!state; $("run").disabled=busy||running||terminal(); $("step").disabled=busy||running||terminal(); $("pause").disabled=!running; $("stop").disabled=busy||terminal();}
+function showError(message){$("error").hidden=!message;$("error").textContent=message||"";}
+async function request(path,body){const resp=await fetch("/api/"+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); const data=await resp.json();if(!resp.ok)throw new Error(typeof data.detail==="string"?data.detail:JSON.stringify(data.detail));return data;}
+function paintCanvas(el){const rect=el.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,rect.width),h=Math.max(1,rect.height);el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);const c=el.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);return [c,w,h];}
+function drawRoad(){const [c,w,h]=paintCanvas($("road"));if(!state)return;const r=state.road,all=[...r.left,...r.right,...r.body,...r.trace,r.goal];let xmin=Math.min(...all.map(p=>p[0])),xmax=Math.max(...all.map(p=>p[0])),ymin=Math.min(...all.map(p=>p[1])),ymax=Math.max(...all.map(p=>p[1]));const scale=Math.min((w-52)/Math.max(xmax-xmin,.1),(h-52)/Math.max(ymax-ymin,.1)),cx=(xmin+xmax)/2,cy=(ymin+ymax)/2;const point=p=>[w/2+(p[0]-cx)*scale,h/2+(p[1]-cy)*scale];
+function line(points,color,width=1,dash=[],close=false,fill=null){if(!points.length)return;c.beginPath();points.forEach((p,i)=>{let [x,y]=point(p);i?c.lineTo(x,y):c.moveTo(x,y)});if(close)c.closePath();if(fill){c.fillStyle=fill;c.fill()}c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])}
+c.strokeStyle="#182a3d";c.lineWidth=1;const step=scale;for(let x=point([Math.ceil(cx-w/(2*scale)),0])[0];x<w;x+=step){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}for(let y=point([0,Math.ceil(cy-h/(2*scale))])[1];y<h;y+=step){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}
+line([...r.left,...[...r.right].reverse()],"#899aad",1.4,[],true,"#2d4052");line(r.center,"#95a6b9",1,[5,6]);line(r.trace,"#55ddec",2.4);line(r.body,"#e0d4ff",1.5,[],true,"#9671e4");
+for(const [p,col,rad] of [[r.trace[0],"#9de7b2",4],[r.goal,"#69e5ae",6]]){const [x,y]=point(p);c.beginPath();c.arc(x,y,rad,0,Math.PI*2);c.fillStyle=col;c.fill();c.strokeStyle="#0b1521";c.stroke()}}
+function drawChart(){const [c,w,h]=paintCanvas($("errorchart"));if(!state)return;const t=state.error_trace,maxStep=Math.max(state.step,1),maxVal=Math.max(.08,...t.map(p=>Math.abs(p[1])))*1.15,left=42,right=12,top=12,bottom=22;const px=s=>left+s/maxStep*(w-left-right),py=y=>top+(maxVal-y)/(2*maxVal)*(h-top-bottom);c.font="11px system-ui";c.fillStyle="#99aabd";c.textAlign="right";for(const y of [-maxVal,0,maxVal]){c.strokeStyle="#29394b";c.lineWidth=1;c.beginPath();c.moveTo(left,py(y));c.lineTo(w-right,py(y));c.stroke();c.fillText(y.toFixed(2),left-5,py(y)+4)}c.strokeStyle="#69dfef";c.lineWidth=2;c.beginPath();t.forEach((p,i)=>i?c.lineTo(px(p[0]),py(p[1])):c.moveTo(px(p[0]),py(p[1])));c.stroke();c.textAlign="left";c.fillText("0",left,h-5);c.textAlign="right";c.fillText(String(state.step),w-right,h-5);}
+function render(s){state=s;const t=s.telemetry||{};$("status").dataset.s=s.status;$("status").textContent=s.status.replaceAll("_"," ");$("road-label").textContent=s.road_type.replaceAll("_"," ")+" · width "+fmt(s.lane_width,2);$("progress").style.width=100*Math.min(1,s.step/s.max_steps)+"%";
+const fields={rmse:fmt(s.rmse,4),goal:fmt(s.goal_distance),clearance:fmt(s.min_clearance,4),latency:fmt(s.mean_latency_ms,3," ms"),left:fmt(t.left_hz,2," Hz"),right:fmt(t.right_hz,2," Hz"),measured:fmt(t.measured_heading_error_deg,2,"°"),base:fmt(t.base_steering,4),residual:fmt(t.residual_applied,4),command:fmt(t.steering_command,4),steps:s.step+" / "+s.max_steps,time:fmt(s.simulated_time,1," s"),speed:fmt(s.speed,3),wheel:fmt(s.wheel_angle,1,"°"),brakes:String(s.guard_brake_steps),rejects:String(s.guard_rejected_steps),guard:s.guard_stop?"Yes":"No",reward:fmt(s.episode_return,2)};
+for(const [id,value] of Object.entries(fields))$(id).textContent=value;$("clearance").classList.toggle("good",s.min_clearance>0);$("guard").classList.toggle("warning",s.guard_stop);$("neural-label").textContent=s.controller.startsWith("flybrain")?"Actual simulation firing rates from last steering decision.":"Neural activity not used by selected controller.";for(const k of ["left","right"])$("bar-"+k).style.width=Math.min(100,Math.max(0,Number(t[k+"_hz"]||0)/50*100))+"%";
+drawRoad();drawChart();if(s.terminal)running=false;controls();}
+function syncSettings(){if(!state)return;$("controller").value=state.controller;$("scenario").value=state.scenario;$("seed").value=state.seed;$("noise").checked=state.noisy;}
+async function perform(path,body,sync=false){if(busy)return;busy=true;controls();showError("");try{const s=await request(path,body);render(s);if(sync)syncSettings();}catch(err){running=false;showError(err.message);try{render(await request("state"));}catch{} }finally{busy=false;controls();}}
+async function run(){if(running||busy||terminal())return;running=true;const tag=++epoch;controls();while(running&&tag===epoch&&!terminal()){await perform("step",{}); if(!running||tag!==epoch||terminal())break;await new Promise(resolve=>setTimeout(resolve,35));}if(tag===epoch){running=false;controls();}}
+function pause(){running=false;++epoch;controls();}
+$("run").onclick=run;$("pause").onclick=pause;$("step").onclick=()=>perform("step",{});$("stop").onclick=()=>{pause();perform("stop",{});};$("load").onclick=()=>{const seed=Number($("seed").value);if(!Number.isInteger(seed)||seed<0||seed>=90000){showError("Choose an integer development seed from 0 to 89999.");return;}perform("reset",{controller:$("controller").value,scenario:$("scenario").value,seed,noisy:$("noise").checked},true);};$("reset").onclick=()=>{if(state)perform("reset",{controller:state.controller,scenario:state.scenario,seed:state.seed,noisy:state.noisy},true);};
+window.addEventListener("resize",()=>{drawRoad();drawChart()});controls();
+(async()=>{try{const opts=await request("options");$("scenario").replaceChildren(...Object.entries(opts.scenarios).map(([value,label])=>new Option(label,value)));render(await request("state"));syncSettings();}catch(err){showError(err.message);$("status").textContent="Unavailable";}})();
+</script>
+</body></html>

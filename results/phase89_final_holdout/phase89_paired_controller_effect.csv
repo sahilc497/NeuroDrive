@@ -1,0 +1,9 @@
+group,reference,comparison,paired_roads,reference_successful,comparison_successful,reference_only_successful,comparison_only_successful,both_successful,comparison_lower_rmse,comparison_higher_rmse,rmse_ties,mean_comparison_minus_reference_rmse_both_successful,mean_comparison_minus_reference_return_all_pairs,reference_guard_stops,comparison_guard_stops
+final_clean,proportional,ppo,12,12,12,0,0,12,0,12,0,0.015858,-0.00475,0,0
+final_clean,proportional,flybrain_original,12,12,12,0,0,12,6,6,0,0.002533,-0.060042,0,0
+final_clean,proportional,flybrain_residual_ppo,12,12,12,0,0,12,6,6,0,0.002508,-0.07755,0,0
+final_clean,flybrain_original,flybrain_residual_ppo,12,12,12,0,0,12,6,6,0,-2.5e-05,-0.017508,0,0
+final_heading_noise,proportional,ppo,12,12,12,0,0,12,0,12,0,0.015042,0.061742,0,0
+final_heading_noise,proportional,flybrain_original,12,12,12,0,0,12,1,11,0,0.006383,-0.283875,0,0
+final_heading_noise,proportional,flybrain_residual_ppo,12,12,12,0,0,12,1,11,0,0.009083,-0.261642,0,0
+final_heading_noise,flybrain_original,flybrain_residual_ppo,12,12,12,0,0,12,3,9,0,0.0027,0.022233,0,0
