@@ -1,0 +1,72 @@
+{
+  "phase": "8.9",
+  "purpose": "final frozen-controller evaluation, not tuning",
+  "seeds": [
+    90000,
+    90001,
+    90002,
+    90003,
+    90004,
+    90005,
+    90006,
+    90007,
+    90008,
+    90009,
+    90010,
+    90011
+  ],
+  "controllers": [
+    "proportional",
+    "ppo",
+    "flybrain_original",
+    "flybrain_residual_ppo"
+  ],
+  "groups": [
+    "final_clean",
+    "final_heading_noise"
+  ],
+  "expected_episodes": 96,
+  "road_distribution": "same random-road generator as training; distinct reserved seeds",
+  "measurement_noise": {
+    "nominal_sigma_deg": 6.0,
+    "clip_deg": 12.0,
+    "independent_rng_tag": 8901,
+    "only_feature": "lookahead heading error",
+    "other_features": "idealized"
+  },
+  "neural_state_reset_per_episode": true,
+  "neural_rng_determinism_not_assumed": true,
+  "ppo_deterministic_inference": true,
+  "training": false,
+  "max_steps": 180,
+  "residual_magnitude_limit": 0.2,
+  "python": "3.12.16",
+  "package_versions": {
+    "numpy": "2.5.1",
+    "torch": "2.16.0+cpu",
+    "stable-baselines3": "2.9.2",
+    "gymnasium": "1.4.0",
+    "matplotlib": "3.11.2"
+  },
+  "sha256": {
+    "results/phase83_ppo_seed7/ppo_final.zip": "7dc13b02755a04d39362f0b5aabdee3c86437c03edcb390afaf2d9462d75ab70",
+    "results/phase86_hybrid_seed7/hybrid_final.zip": "fc37003dee97522a3630608906bf4ff718cc218b8fa0c3706db580aaf17c4a64",
+    "results/phase86_hybrid_seed7/configuration.json": "a593d2b96dd4117639f8bccf56b62c6cf0f5fcc8cde90b2edf2b00ea21b9cac7",
+    "backend/brain/adapter.py": "6f4de9c8a4c4788ec7fa2af025c78e546448979287a61204fd2275511786d91d",
+    "backend/rl/ppo_protocol.py": "ec3086d06ef7fa2bf914bf87b24576bed14a1dc19b5e72846aeb496fac136331",
+    "backend/rl/stress_suite.py": "9ff745ac635fac62e65f4b6336ccab7f6247f97540f01fe5a10d5c7ae19ca820",
+    "backend/rl/lane_task.py": "ecff388f06828fdad7dec3fe73628d56f5801793d4232b4548e99e7ed2678ba9",
+    "backend/rl/residual_control.py": "0f2b852daffd838c493bf82950fba4132add546e28c9e751f1ff87cd6415533f",
+    "backend/rl/neural_decoder.py": "34266fa742764a0f6870a7c89e96ec7087ca1953164b3f4064ca475b56ed8b74",
+    "backend/rl/research_session.py": "d499032035656769b29148414a55b33aca62e9465889b3d0048312b7a74b6199",
+    "backend/simulation/lane_benchmark.py": "108d6487dc1d4f8c5d5e858dd581774bf52def6e8fba53e4b987c80d1a11e603",
+    "backend/simulation/lane_controller.py": "7cbdf2ef5a7696fdd2784596f96f76881fecf691d71ea15fc9fb636caa048f92",
+    "backend/simulation/lane_guard.py": "565bfa5f5df42bdcbc33555415fdeaee1b2f80690c8a1100a3884926319227fe",
+    "backend/simulation/vehicle.py": "6f3e5667c3cbb096d1f0ff822b5ced840de44fc6146a80fd46d7f92580487362",
+    "backend/simulation/geometry.py": "0a1316c2d2b11f05d3c5888848730259136c21083ca60fb5eca2426ecd2a4e39",
+    "backend/simulation/road.py": "96c51bd5dc4b11fd3f99c9ee651d486ba9f11d6729b762fb83f2cebbc7e3d0b0",
+    "experiments/phase89_final_holdout.py": "6bfa09bb72bdf1d55285c45f117417a0883ef5127bd412ec057f4fff633bb6db"
+  },
+  "status": "complete",
+  "completed_episodes": 96
+}

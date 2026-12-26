@@ -1,0 +1,6 @@
+{
+  "interrupted": false,
+  "actual_environment_steps": 2048,
+  "wall_time_seconds": 715.42,
+  "model": "hybrid_final.zip"
+}

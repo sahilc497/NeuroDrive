@@ -3,7 +3,7 @@
 ### Biological Intelligence for Autonomous Vehicle Navigation
 
 ![Status](https://img.shields.io/badge/Status-Experimental-orange)
-![Version](https://img.shields.io/badge/Version-0.5.0--alpha-blue)
+![Version](https://img.shields.io/badge/Version-0.6.0--alpha-blue)
 ![Python](https://img.shields.io/badge/Python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688)
 ![Compute](https://img.shields.io/badge/Compute-CPU-green)
@@ -19,12 +19,18 @@ engineered controllers or artificial neural networks, NeuroDrive integrates
 a reconstructed fruit fly (Drosophila melanogaster) connectome as part
 of its steering controller.
 
-Version 0.5 builds on the kinematic bicycle model, rectangular vehicle
-geometry and hybrid A* navigation introduced in v0.4. It adds known-road
-lane following, full-body lane-boundary checking, a paired classical
-steering-controller benchmark, deterministic traffic lights, and moving
-cross-traffic intersection scenarios. The legacy and open-space bicycle
-modes are retained alongside road navigation.
+Version 0.6 adds a guarded lane-following reinforcement learning
+environment, a standalone Proximal Policy Optimization (PPO) steering
+policy, supervised neural readout calibration, a bounded FlyBrain + PPO
+residual controller, and a separate interactive research dashboard.
+The frozen-controller final evaluation compares four steering methods on
+12 reserved random-road seeds under clean and noisy heading measurements.
+
+The v0.5 known-road, signalized intersection and moving cross-traffic
+simulation remains available, as do the v0.4 open-space bicycle and legacy
+navigation modes. Reinforcement learning in this release is confined to
+steering on known roads; it does not control perception, route planning,
+traffic admission, vehicle speed or the independent movement guard.
 
 The following observed results use the specified simulation configurations:
 
@@ -36,11 +42,22 @@ The following observed results use the specified simulation configurations:
 | Paired lane benchmark (FlyBrain / proportional) | 6/6 each |
 | Signalized intersections | 3/3 |
 | Cross-traffic intersections | 4/4 |
+| RL environment validation (proportional) | 12/12 |
+| PPO validation (PPO / proportional) | 12/12 each |
+| Motor decoder development (four controllers) | 24/24 |
+| Residual PPO development (four controllers) | 24/24 |
+| Paired heading-noise stress development | 32/32 |
+| Final reserved holdout (four controllers, two conditions) | **96/96** |
 
-The proportional controller achieved slightly lower mean tracking error and
-far lower steering-call latency than FlyBrain in the paired benchmark.
-No superiority of the biological controller is claimed. These are
-development experiments; the results do not establish real-world safety.
+In the final holdout, all four controllers reached and stopped at the
+destination in every episode. Proportional steering had the lowest mean
+centerline tracking RMSE under both conditions, and original FlyBrain had
+lower mean RMSE than standalone PPO. The learned residual produced almost
+no clean-road improvement over FlyBrain and increased noisy-road RMSE.
+A previously promising development stress result did not generalize.
+FlyBrain inference also remains substantially slower than the conventional
+and learned artificial steering policies. These finite, simulation-only
+results establish neither biological superiority nor physical safety.
 
 The project combines computational neuroscience, spiking neural
 networks, robotics, and autonomous navigation. It remains a
@@ -124,6 +141,13 @@ flowchart TD
 - Automated vehicle, geometry, lane, signal and traffic unit tests.
 - REST API using FastAPI.
 - Automated navigation benchmarks and CSV result reports.
+- Gymnasium-compatible, reproducibly seeded steering-only RL environment.
+- Standalone PPO using 15 normalized observation features.
+- Supervised calibration of the firing-rate motor decoder (experimental).
+- Bounded PPO residual corrections with original FlyBrain held fixed.
+- Paired clean/noisy development and reserved holdout evaluations.
+- Dedicated research dashboard with four controller modes, road presets,
+  heading-measurement noise, neural firing rates and residual telemetry.
 
 ## How It Works
 
@@ -150,8 +174,9 @@ flowchart TD
 
 In FlyBrain mode the steering response is derived from simulated neural
 activity; the proportional baseline can be selected for road experiments.
-Route planning, speed selection, signal and traffic admission, obstacle
-prediction, and movement checks
+The v0.6 research mode additionally supports standalone PPO or original
+FlyBrain with a bounded PPO correction. Route planning, speed selection,
+signal and traffic admission, obstacle prediction and movement checks
 remain conventional software components. NeuroDrive is a hybrid controller,
 not an end-to-end biological driving system.
 
@@ -595,6 +620,264 @@ The Phase 7.15D integration was checked using mock-controller unit tests
 FlyBrain browser validation of this intersection dashboard is not
 documented in the above benchmark results.
 
+## Reinforcement Learning and Neural Steering (v0.6)
+
+### Reinforcement Learning Environment
+
+Phase 8 introduces a Gymnasium-compatible lane-following task. A normalized
+continuous steering action in [-1, 1] drives the existing guarded kinematic
+bicycle through the same lookahead, speed and arrival logic used by the
+Phase 7 lane controller. There are 15 normalized observation features:
+lateral offset, lookahead and tangent heading errors, two upcoming tangent
+changes, speed, wheel angle, remaining station and goal distance, lane
+width, cruise speed, previous steering action, braking state, remaining
+attempt budget and body clearance. A conventional speed planner and
+independent full-body lane guard are retained.
+
+The reward includes route progress, tracking error, time, steering-command
+changes, guard rejections/braking and terminal outcomes. A successful
+episode requires reaching and stopping at the goal. An episode can also
+terminate unsuccessfully or truncate at the attempt limit (180 steps).
+Observations use known simulated geometry, not real sensors.
+
+| Phase 8.1 environment validation | Successful |
+|---|---:|
+| Fixed benchmark roads | 6/6 |
+| Seeded randomized development roads | 6/6 |
+
+All 12 proportional-baseline runs completed without sampled lane departures
+or guard stops.
+
+[Environment results](results/phase81_rl_environment.csv) ·
+[Trajectories](results/phase81_rl_environment.png)
+
+### Standalone PPO (Phases 8.3–8.4)
+
+A CPU-trained Stable-Baselines3 PPO policy maps the 15 observations to a
+single normalized steering command. The reference training run uses
+training seed 7 and 20,480 environment steps, a two-layer 64-unit policy
+and value network, learning rate 0.0003, gamma 0.99 and GAE lambda 0.95.
+The evaluation uses deterministic policy inference.
+
+Training draws road seeds in [100000, 999999]. Separate validation roads
+use 20000–20011; those results are development evidence, not the final
+holdout.
+
+| Controller | Validation success | Mean tracking RMSE | Mean action-selection latency |
+|---|---:|---:|---:|
+| PPO | 12/12 | 0.05235 | 0.465527 ms |
+| Proportional | 12/12 | 0.04590 | 0.005663 ms |
+
+Both controllers completed every validation run; proportional steering
+had lower mean tracking error. The training curve is not evaluation data.
+
+[Training curve](results/phase83_ppo_seed7/training_curve.png) ·
+[Validation summary](results/phase83_ppo_seed7/phase84_validation_summary.csv) ·
+[Validation trajectories](results/phase83_ppo_seed7/phase84_validation.png)
+
+### Neural Motor Decoder Calibration (Phase 8.5)
+
+A supervised experiment fitted an alternative decoder from left and right
+simulated firing rates to proportional teacher steering. It used 153
+training and 78 held-out probe samples. The original decoder obtained
+held-out steering RMSE 0.217940 versus 0.238846 for the calibrated decoder.
+
+The closed-loop motor development benchmark used six new road seeds
+(31000–31005):
+
+| Controller | Success | Mean tracking RMSE |
+|---|---:|---:|
+| Proportional | 6/6 | 0.03438 |
+| Original FlyBrain | 6/6 | 0.03463 |
+| Calibrated FlyBrain | 6/6 | 0.03555 |
+| Standalone PPO | 6/6 | 0.04203 |
+
+The calibrated decoder did not improve imitation or mean tracking accuracy.
+It remains a supervised ablation rather than the default neural readout.
+No synaptic weights or connectome structure were trained or modified.
+
+[Probe summary](results/phase85_motor/phase85a_probe_summary.csv) ·
+[Motor comparison summary](results/phase85_motor/phase85b_motor_summary.csv) ·
+[Motor comparison](results/phase85_motor/phase85b_motor_comparison.png)
+
+### FlyBrain + Residual PPO (Phase 8.6)
+
+The original FlyBrain adapter remains frozen. The residual policy receives
+the 15 base observations, the original normalized neural steering command,
+and two transformed firing-rate features. It learns only a bounded steering
+correction, using actual FlyBrain inference during training. The reference
+run uses seed 7 and 2,048 environment steps.
+
+```mermaid
+flowchart TD
+    A[Known road and vehicle state] --> B[15 normalized steering observations]
+    B --> C[Proportional baseline]
+    B --> D[Standalone PPO]
+    B --> E[Heading measurement]
+    E --> F[Frozen FlyBrain]
+    F --> G[Original motor decoder]
+    F --> H[Left and right neural rates]
+    G --> I[Bounded residual PPO]
+    H --> I
+    B --> I
+    G --> J[Sum and clamp]
+    I --> J
+    C --> K[Select steering controller]
+    D --> K
+    G --> K
+    J --> K
+    K --> L[Independent lane guard and bicycle]
+    M[Conventional speed planner] --> L
+    L --> N[Vehicle state and research telemetry]
+    N --> A
+```
+
+The implemented combined steering is:
+
+`clip(original_steering + 0.20 * residual_policy_action, -1, 1)`
+
+The learned motor decoder from Phase 8.5 is not used as the hybrid base.
+A single original neural decision is reused for the hybrid input and
+combined command; the residual policy runs deterministically in evaluation.
+
+| Development controller (seeds 41000–41005) | Success | Mean tracking RMSE |
+|---|---:|---:|
+| Proportional | 6/6 | 0.03603 |
+| Original FlyBrain | 6/6 | 0.03575 |
+| FlyBrain + residual PPO | 6/6 | 0.03680 |
+| Standalone PPO | 6/6 | 0.04988 |
+
+The mean absolute applied residual was 0.022113; its maximum was 0.030373.
+All 24 episodes succeeded, with no observed guard intervention or sampled
+lane departure. The hybrid did not lower mean error relative to the
+original neural controller on these development roads.
+
+[Training curve](results/phase86_hybrid_seed7/training_curve.png) ·
+[Residual development summary](results/phase86_hybrid_seed7/phase86_validation_summary.csv) ·
+[Residual development trajectories](results/phase86_hybrid_seed7/phase86_validation.png)
+
+### Development Robustness Benchmark (Phase 8.7)
+
+Four challenging roads (narrow angled straight, tight left/right arcs and
+a sharper fast S-curve) were run with all four controllers in clean and
+noisy conditions: 32 episodes in total. The lookahead heading measurement
+was perturbed by zero-mean Gaussian noise with nominal standard deviation
+6 degrees, clipped to +/-12 degrees. Other state and road features remain
+idealized, and the physical simulation and guard receive true geometry.
+
+| Controller | Clean RMSE | Noisy RMSE | Paired change (noisy - clean) |
+|---|---:|---:|---:|
+| Proportional | 0.05598 | 0.05675 | +0.000775 |
+| Standalone PPO | 0.06870 | 0.06753 | -0.001175 |
+| Original FlyBrain | 0.06538 | 0.07153 | +0.006150 |
+| FlyBrain + residual PPO | 0.06580 | 0.06713 | +0.001325 |
+
+All 32 runs reached and stopped, with no observed guard intervention or
+sampled lane departure. The hybrid had lower noisy RMSE and smaller
+paired degradation than original FlyBrain in this small development
+suite. This result motivated independent testing rather than a claim of
+general robustness.
+
+[Stress summary](results/phase87_robustness/phase87_robustness_summary.csv) ·
+[Paired noise effects](results/phase87_robustness/phase87_paired_noise_effect.csv) ·
+[Stress trajectories](results/phase87_robustness/phase87_robustness.png)
+
+### Interactive Research Dashboard (Phase 8.8)
+
+The research dashboard is a separate single-session FastAPI application,
+`backend.research_app:app`, served by `frontend/research.html`. It does
+not replace the earlier dashboard or API. It supports original FlyBrain,
+proportional steering, standalone PPO and the FlyBrain + residual PPO
+controller, random roads, fixed benchmarks, stress presets and optional
+heading noise. It visualizes the accepted trajectory, full vehicle body,
+tracking RMSE, goal distance, clearance, steering latency, firing rates,
+applied residual, combined command and guard counters.
+
+The hybrid mode was exercised in the running Studio dashboard. This is
+an integration smoke check, not exhaustive end-to-end validation of all
+interface modes.
+
+### Final Reserved Holdout (Phase 8.9)
+
+**96/96 successful episodes (100% observed completion).**
+
+The final evaluation used 12 reserved random-road seeds (90000–90011),
+four controllers and two measurement conditions. All controllers used
+the same road and initial configuration within each seed. The noisy
+condition uses the same nominal 6-degree, +/-12-degree-clipped heading
+measurement model with a separate seeded noise stream matched by
+decision index. No additional training, model selection or retuning was
+performed for this evaluation.
+
+The holdout includes four straight roads, four arcs and four S-curves,
+generated from the existing road distribution. There are 12 distinct
+roads, not 96 independent road samples.
+
+| Controller | Clean success | Noisy success | Clean RMSE | Noisy RMSE | Clean latency (ms) | Noisy latency (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Proportional | 12/12 | 12/12 | **0.02871** | **0.03009** | **0.004245** | **0.004971** |
+| Standalone PPO | 12/12 | 12/12 | 0.04457 | 0.04513 | 0.306683 | 0.341639 |
+| Original FlyBrain | 12/12 | 12/12 | 0.03124 | 0.03648 | 326.804988 | 350.506939 |
+| FlyBrain + residual PPO | 12/12 | 12/12 | 0.03122 | 0.03918 | 327.759331 | 347.945591 |
+
+RMSE is the mean of per-episode centerline tracking RMSE in simulation
+units; completion and all-episode means coincide here because every run
+completed. Latencies are mean action-selection times, not sensor-to-actuator
+or complete control-loop deadlines.
+
+| Final paired noise effect | Mean RMSE change | Roads with higher noisy RMSE |
+|---|---:|---:|
+| Proportional | +0.001383 | 7/12 |
+| Standalone PPO | +0.000567 | 8/12 |
+| Original FlyBrain | +0.005233 | 11/12 |
+| FlyBrain + residual PPO | +0.007958 | 11/12 |
+
+Across all 96 episodes, the minimum reported accepted full-body clearance
+lower bound was 0.12551 simulation units. There were zero guard stops,
+guard rejections, guard braking steps and sampled lane departures. These
+are observations about the modeled plant and guard only.
+
+**Interpretation:**
+
+- Proportional steering has the best overall mean tracking accuracy and
+  lowest action-selection latency in this benchmark.
+- Original FlyBrain has lower average RMSE than standalone PPO in clean
+  and noisy conditions.
+- The hybrid's clean paired RMSE change relative to FlyBrain is -0.000025
+  (six roads improved, six worsened); this is practically negligible in
+  this sample.
+- The hybrid's noisy mean RMSE is 0.002700 higher than original FlyBrain's
+  (approximately 7.4% higher; three roads improved, nine worsened).
+  The small development robustness advantage did not transfer to the
+  final holdout. The learned residual is an experimental alternative,
+  not a demonstrated improvement.
+- Neural controllers require approximately 327–351 ms per action on the
+  reported CPU, already exceeding the simulated 300 ms integration tick
+  on average. Real-time deployment has not been established; the
+  controller must not be used to drive a physical vehicle on these results.
+- The test covers 12 road seeds, one model-training seed per learned
+  policy and one heading-noise configuration. It is not a multi-seed
+  training study, broad out-of-distribution evaluation or statistical
+  demonstration of superiority. FlyBrain's neural randomness is not
+  assumed to be fully deterministic between runs.
+
+The benchmark retains unsuccessful episodes and logs checkpoint/code
+SHA-256 fingerprints, package versions, seed partition, measurement
+condition and completion status in its protocol manifest. The final test
+seeds must not be used to choose the next model or hyperparameters; future
+iterations require new independent test seeds.
+
+![Reserved holdout — clean heading trajectories](results/phase89_final_holdout/phase89_clean.png)
+
+![Reserved holdout — noisy heading trajectories](results/phase89_final_holdout/phase89_noisy.png)
+
+**Reproducibility artifacts:**
+[Episode-level CSV](results/phase89_final_holdout/phase89_holdout.csv) ·
+[Summary CSV](results/phase89_final_holdout/phase89_holdout_summary.csv) ·
+[Paired noise effects](results/phase89_final_holdout/phase89_paired_noise_effect.csv) ·
+[Paired controller effects](results/phase89_final_holdout/phase89_paired_controller_effect.csv) ·
+[Protocol and checkpoint fingerprints](results/phase89_final_holdout/phase89_protocol.json)
+
 ## Technology Stack
 
 ### Backend
@@ -605,6 +888,9 @@ documented in the above benchmark results.
 - NumPy
 - PyArrow
 - FlyBrain
+- Gymnasium
+- PyTorch (CPU)
+- Stable-Baselines3
 
 ### Frontend
 
@@ -656,9 +942,22 @@ NeuroDrive/
 │   │   ├── signal_world.py
 │   │   ├── traffic_world.py
 │   │   └── intersection_dashboard.py
+│   ├── rl/
+│   │   ├── lane_task.py
+│   │   ├── lane_env.py
+│   │   ├── ppo_protocol.py
+│   │   ├── neural_decoder.py
+│   │   ├── neural_probes.py
+│   │   ├── motor_benchmark.py
+│   │   ├── residual_control.py
+│   │   ├── residual_env.py
+│   │   ├── stress_suite.py
+│   │   └── research_session.py
+│   ├── research_app.py
 │   └── main.py
 ├── frontend/
-│   └── index.html
+│   ├── index.html
+│   └── research.html
 ├── experiments/
 │   ├── neurodrive_test.py
 │   ├── neurodrive_controller.py
@@ -677,7 +976,16 @@ NeuroDrive/
 │   ├── phase712_guarded_lane_navigation.py
 │   ├── phase713_controller_comparison.py
 │   ├── phase715_signal_intersection.py
-│   └── phase715b_traffic_intersection.py
+│   ├── phase715b_traffic_intersection.py
+│   ├── phase81_rl_environment.py
+│   ├── phase83_train_ppo.py
+│   ├── phase84_evaluate_ppo.py
+│   ├── phase85a_motor_calibration.py
+│   ├── phase85b_motor_comparison.py
+│   ├── phase86_train_residual.py
+│   ├── phase86_evaluate_residual.py
+│   ├── phase87_robustness.py
+│   └── phase89_final_holdout.py
 ├── tests/
 │   ├── test_vehicle.py
 │   ├── test_geometry.py
@@ -688,7 +996,15 @@ NeuroDrive/
 │   ├── test_road_dashboard.py
 │   ├── test_signal_world.py
 │   ├── test_traffic_world.py
-│   └── test_intersection_dashboard.py
+│   ├── test_intersection_dashboard.py
+│   ├── test_rl_lane_task.py
+│   ├── test_ppo_protocol.py
+│   ├── test_neural_decoder.py
+│   ├── test_motor_benchmark.py
+│   ├── test_residual_control.py
+│   ├── test_stress_suite.py
+│   ├── test_research_dashboard.py
+│   └── test_final_holdout.py
 ├── results/
 │   ├── phase72_vehicle_demo.csv
 │   ├── phase73_neural_vehicle.csv
@@ -701,7 +1017,15 @@ NeuroDrive/
 │   ├── phase713_summary.csv
 │   ├── phase715_signal_intersection.csv
 │   ├── phase715b_traffic_intersection.csv
+│   ├── phase81_rl_environment.csv
+│   ├── phase83_ppo_seed7/         # Standalone PPO run and validation
+│   ├── phase85_motor/             # Decoder calibration and comparison
+│   ├── phase86_hybrid_seed7/      # Residual PPO run and development results
+│   ├── phase87_robustness/        # Development stress results
+│   ├── phase89_final_holdout/     # Reserved holdout and protocol
 │   └── ...                        # Benchmark plots, traces and earlier CSVs
+├── requirements-rl.txt
+├── requirements-ppo.txt
 ├── .gitignore
 └── README.md
 ```
@@ -745,15 +1069,15 @@ cd ~
 git clone https://github.com/sahilc497/NeuroDrive.git neurodrive
 ```
 
-If v0.5 has not yet been merged into the default branch, use its
+If the v0.6 work has not yet been merged into the default branch, use its
 development branch:
 
 ```bash
 cd ~/neurodrive
-git switch phase7-road-navigation
+git switch phase8-reinforcement-learning
 ```
 
-Once v0.5 is merged into the default branch, this step is unnecessary.
+After merging, use the default branch or the corresponding release tag.
 
 ### 3. Install additional dependencies
 
@@ -763,7 +1087,20 @@ cd ~/flybrain
 .venv/bin/python -m pip install fastapi "uvicorn[standard]" python-dotenv matplotlib
 ```
 
-### 4. Launch NeuroDrive
+For the Phase 8 research environment and CPU PPO policies:
+
+```bash
+cd ~/flybrain
+.venv/bin/python -m pip install -r "$HOME/neurodrive/requirements-rl.txt"
+.venv/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r "$HOME/neurodrive/requirements-ppo.txt"
+```
+
+For exact model reproduction, retain the versions recorded in each
+training configuration and the final protocol manifest. Only load
+checkpoints from a trusted source.
+
+### 4. Launch NeuroDrive (legacy, bicycle and road/intersection modes)
 
 ```bash
 cd ~/flybrain
@@ -795,6 +1132,35 @@ traffic-aware admission status.
 
 In bicycle mode, the dashed line represents the planned route and the
 solid trajectory represents the actual vehicle motion.
+
+### 5. Launch the v0.6 RL research dashboard
+
+Stop the previous server first to avoid loading another FlyBrain instance
+and to free port 8766. The research application uses one worker and a
+private loopback address:
+
+```bash
+cd ~/flybrain
+
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python -m uvicorn \
+  backend.research_app:app --host 127.0.0.1 --port 8766 --workers 1
+```
+
+Open http://localhost:8766 using the existing private SSH forwarding.
+Select a controller, scenario and optional noise setting; click **Load
+scenario**, then **Run**. The two learned controllers require the
+following trusted, project-generated checkpoints:
+
+- `results/phase83_ppo_seed7/ppo_final.zip`
+- `results/phase86_hybrid_seed7/hybrid_final.zip`
+- `results/phase86_hybrid_seed7/configuration.json`
+
+If a checkpoint has not been distributed with the repository, preserve
+the original benchmark artifacts and train your own policy as described
+below. A newly trained checkpoint is not necessarily identical to the
+reported benchmark checkpoint. Proportional and original FlyBrain do not
+require PPO checkpoints. The research dashboard excludes the reserved
+final seeds from its road selector.
 
 ## API Endpoints
 
@@ -855,6 +1221,17 @@ curl -X POST http://127.0.0.1:8766/brain/steer \
 The neural steering endpoint is intended for experiments when
 the simulation is not running.
 
+### Research dashboard API (separate server)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | / | Research dashboard |
+| GET | /api/options | Available controllers and road scenarios |
+| GET | /api/state | Current simulation and research telemetry |
+| POST | /api/reset | Reset to selected controller and scenario, seed and noise setting |
+| POST | /api/step | Advance one simulation decision |
+| POST | /api/stop | Stop current episode |
+
 ## Running Tests
 
 Run the unit-test suites from the NeuroDrive repository (the lane and intersection tests use injected test controllers):
@@ -909,6 +1286,51 @@ PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
   ~/neurodrive/experiments/phase715b_traffic_intersection.py
 ```
 
+### Phase 8: Reinforcement learning and neural optimization
+
+First stop the research dashboard before running training or benchmarks.
+The following reference training commands are for a fresh checkout **only
+if the original model directories do not already exist**. They must not
+overwrite the frozen reference checkpoints or the final test artifacts.
+
+```bash
+cd ~/flybrain
+export PYTHONPATH="$HOME/neurodrive"
+
+.venv/bin/python ~/neurodrive/experiments/phase81_rl_environment.py
+
+.venv/bin/python ~/neurodrive/experiments/phase83_train_ppo.py \
+  --seed 7 --timesteps 20480
+
+.venv/bin/python ~/neurodrive/experiments/phase84_evaluate_ppo.py \
+  --model "$HOME/neurodrive/results/phase83_ppo_seed7/ppo_final.zip" \
+  --suite validation
+
+.venv/bin/python ~/neurodrive/experiments/phase85a_motor_calibration.py
+.venv/bin/python ~/neurodrive/experiments/phase85b_motor_comparison.py
+
+.venv/bin/python ~/neurodrive/experiments/phase86_train_residual.py \
+  --seed 7 --timesteps 2048
+
+.venv/bin/python ~/neurodrive/experiments/phase86_evaluate_residual.py
+.venv/bin/python ~/neurodrive/experiments/phase87_robustness.py
+```
+
+For the final evaluation, use the original frozen trusted checkpoints,
+not newly tuned policies. Do not repeatedly evaluate the reserved seeds
+for model selection. The script refuses to overwrite a nonempty output
+directory.
+
+```bash
+cd ~/flybrain
+PYTHONPATH="$HOME/neurodrive" .venv/bin/python \
+  ~/neurodrive/experiments/phase89_final_holdout.py
+```
+
+The result directory is `results/phase89_final_holdout/`. Inspect
+`phase89_protocol.json` for completion and fingerprints; the complete
+benchmark has 96 episode rows in `phase89_holdout.csv`.
+
 ### Phase 6: Legacy Hybrid Navigation
 
 ```bash
@@ -958,11 +1380,17 @@ reproducing that experiment.
   - [x] Moving cross-traffic experiments
   - [x] Intersection dashboard integration (mock-tested)
   - [ ] Live end-to-end intersection dashboard verification
-- [ ] Phase 8: Reinforcement learning and neural optimization
-  - [ ] Seeded training and held-out evaluation environments
-  - [ ] Classical and learning-based controller baselines
-  - [ ] Learnable sensory and motor adapters
-  - [ ] Ablation studies and latency optimization
+- [x] Phase 8: Reinforcement learning and neural steering research (v0.6)
+  - [x] 8.1–8.2: Seeded RL environment, reward, observation and action contracts
+  - [x] 8.3: Standalone PPO training
+  - [x] 8.4: Paired PPO validation against proportional steering
+  - [x] 8.5: Supervised motor decoder calibration and closed-loop comparison
+  - [x] 8.6: Bounded residual PPO on the frozen original FlyBrain controller
+  - [x] 8.7: Paired development robustness benchmark
+  - [x] 8.8: Separate research dashboard and hybrid smoke check
+  - [x] 8.9: Final reserved four-controller holdout (96/96 episodes)
+  - [ ] Future research: learnable sensory encoding, multiple training seeds,
+    broader disturbances and neural inference latency optimization
 - [ ] Future extensions: camera-based perception, independent scenario
   validation, uncertain traffic prediction and broader road layouts
 - [ ] Phase 9: Controlled low-speed physical robotic vehicle research, subject to validation
@@ -1007,7 +1435,16 @@ reproducing that experiment.
 - CPU latency remains substantial for real-time control; the paired
   benchmark showed a large latency disadvantage for FlyBrain relative to
   proportional steering.
-- GPU acceleration and reinforcement learning are not implemented.
+- PPO is implemented for lane steering only. Reward learning is not applied
+  to biological synapses, sensory encoding, obstacle planning, signal
+  admission, perception or longitudinal vehicle control.
+- The final heading-noise suite perturbs only the lookahead heading
+  measurement; other features remain idealized, including the geometry
+  used by the guard. It is not a full sensor robustness or real-world test.
+- Standalone PPO and the hybrid are evaluated from one training seed each.
+  The hybrid's favorable stress result did not generalize to the final
+  holdout. No statistical superiority is established.
+- GPU acceleration and real-time neural inference remain unverified.
 - Biological superiority over conventional navigation methods
   has not been established.
 

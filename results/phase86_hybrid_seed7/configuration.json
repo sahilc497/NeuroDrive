@@ -1,0 +1,59 @@
+{
+  "algorithm": "PPO residual",
+  "base_controller": "original FlyBrain",
+  "residual_limit": 0.2,
+  "seed": 7,
+  "requested_timesteps": 2048,
+  "training_seed_interval": [
+    100000,
+    999999
+  ],
+  "observation_features": [
+    "signed_lateral_offset_over_half_width",
+    "heading_error_to_lookahead_over_180",
+    "heading_error_to_tangent_over_180",
+    "tangent_change_ahead_0_65_over_180",
+    "tangent_change_ahead_1_30_over_180",
+    "speed_over_max",
+    "wheel_angle_over_35",
+    "remaining_station_over_road_length",
+    "goal_distance_over_road_length",
+    "lane_width_over_2",
+    "cruise_speed_over_max",
+    "previous_steering_action",
+    "braking_latched",
+    "remaining_attempt_fraction",
+    "current_body_clearance_over_half_width",
+    "original_flybrain_steering",
+    "left_firing_rate_over_rate_plus_50",
+    "right_firing_rate_over_rate_plus_50"
+  ],
+  "action": "normalized residual, multiplied by fixed residual_limit",
+  "reward": "unchanged Phase 8.1 lane task reward",
+  "learning_rate": 0.0003,
+  "n_steps": 256,
+  "batch_size": 64,
+  "n_epochs": 10,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_range": 0.2,
+  "policy_kwargs": {
+    "net_arch": {
+      "pi": [
+        64,
+        64
+      ],
+      "vf": [
+        64,
+        64
+      ]
+    },
+    "log_std_init": -1.0
+  },
+  "versions": {
+    "sb3": "2.9.2",
+    "gymnasium": "1.4.0",
+    "torch": "2.16.0+cpu",
+    "numpy": "2.5.1"
+  }
+}

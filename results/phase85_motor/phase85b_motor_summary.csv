@@ -1,0 +1,5 @@
+group,controller,successful,total,success_rate_pct,mean_rmse_completed,mean_rmse_all_episodes,min_accepted_body_clearance_bound,guard_stops,guard_rejected_steps,guard_brake_steps,sampled_lane_departures,mean_return_all_episodes,mean_action_selection_ms,total_wall_time_seconds
+motor_development,flybrain_calibrated,6,6,100.0,0.03555,0.03555,0.12081,0,0,0,0,35.3201,345.510366,134.3783
+motor_development,flybrain_original,6,6,100.0,0.03463,0.03463,0.12087,0,0,0,0,35.337,348.337303,134.1584
+motor_development,ppo,6,6,100.0,0.04203,0.04203,0.12109,0,0,0,0,35.4358,0.430849,5.0243
+motor_development,proportional,6,6,100.0,0.03438,0.03438,0.12101,0,0,0,0,35.4587,0.005832,4.4215

@@ -1,0 +1,6 @@
+{
+  "interrupted": false,
+  "actual_environment_steps": 20480,
+  "wall_time_seconds": 275.24,
+  "model": "ppo_final.zip"
+}

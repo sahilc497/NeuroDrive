@@ -1,0 +1,5 @@
+group,controller,successful,total,success_rate_pct,mean_rmse_completed,mean_rmse_all_episodes,min_accepted_body_clearance_bound,guard_stops,guard_rejected_steps,guard_brake_steps,sampled_lane_departures,mean_return_all_episodes,mean_action_selection_ms,total_wall_time_seconds,mean_episode_abs_applied_residual,max_abs_applied_residual
+hybrid_development,flybrain_original,6,6,100.0,0.03575,0.03575,0.12587,0,0,0,0,36.78,335.79458,123.0475,0.0,0.0
+hybrid_development,flybrain_residual_ppo,6,6,100.0,0.0368,0.0368,0.12589,0,0,0,0,36.7809,335.062673,123.8943,0.022113,0.030373
+hybrid_development,ppo,6,6,100.0,0.04988,0.04988,0.12602,0,0,0,0,36.8595,0.318132,3.774,0.0,0.0
+hybrid_development,proportional,6,6,100.0,0.03603,0.03603,0.12602,0,0,0,0,36.884,0.00471,3.5146,0.0,0.0

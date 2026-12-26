@@ -1,0 +1,9 @@
+group,controller,successful,total,success_rate_pct,mean_rmse_completed,mean_rmse_all_episodes,min_accepted_body_clearance_bound,guard_stops,guard_rejected_steps,guard_brake_steps,sampled_lane_departures,mean_return_all_episodes,mean_action_selection_ms,total_wall_time_seconds,mean_episode_abs_applied_residual,max_abs_applied_residual
+final_clean,flybrain_original,12,12,100.0,0.03124,0.03124,0.12562,0,0,0,0,35.5161,326.804988,226.9616,0.0,0.0
+final_clean,flybrain_residual_ppo,12,12,100.0,0.03122,0.03122,0.12564,0,0,0,0,35.4986,327.759331,227.9035,0.02273,0.031378
+final_clean,ppo,12,12,100.0,0.04457,0.04457,0.12552,0,0,0,0,35.5714,0.306683,6.24,0.0,0.0
+final_clean,proportional,12,12,100.0,0.02871,0.02871,0.12551,0,0,0,0,35.5761,0.004245,5.9898,0.0,0.0
+final_heading_noise,flybrain_original,12,12,100.0,0.03648,0.03648,0.12562,0,0,0,0,35.2079,350.506939,243.4567,0.0,0.0
+final_heading_noise,flybrain_residual_ppo,12,12,100.0,0.03918,0.03918,0.12564,0,0,0,0,35.2301,347.945591,242.3608,0.022376,0.031798
+final_heading_noise,ppo,12,12,100.0,0.04513,0.04513,0.12554,0,0,0,0,35.5535,0.341639,6.5914,0.0,0.0
+final_heading_noise,proportional,12,12,100.0,0.03009,0.03009,0.12557,0,0,0,0,35.4917,0.004971,6.4046,0.0,0.0
